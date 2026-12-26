@@ -218,7 +218,8 @@ export function LinkPanel({
             <div>
               <p className="text-[11px] font-medium text-ink">Alternative links</p>
               <p className="mt-0.5 text-[9.5px] leading-snug text-faint">
-                Save each edited flight combination to compare and reopen during this session.
+                Save each edited flight combination to compare and reopen. Kept in this
+                browser until you remove them.
               </p>
             </div>
             <span className="rounded-full border border-line bg-panel-3 px-1.5 py-0.5 font-mono text-[9.5px] text-muted">

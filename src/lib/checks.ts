@@ -1,8 +1,11 @@
 import { cabinForClass } from './classes';
 import { CABIN_META } from './classes';
 import { isAaSellable, labelCarrier, looksLikeCodeshareNumber } from './carriers';
-import { formatShortDate, isoDate } from './time';
+import { addDaysIso, daysBetweenIso, formatLongDate, formatShortDate, isoDate, parseIsoDate } from './time';
 import type { Issue, PassengerCounts, Segment } from './types';
+
+/** American opens a flight for sale 331 days before it departs. */
+export const BOOKING_WINDOW_DAYS = 331;
 
 /** Field-level checks on the (possibly hand-edited) segments. */
 export function segmentChecks(segments: Segment[], now: Date = new Date()): Issue[] {
@@ -65,6 +68,24 @@ export function segmentChecks(segments: Segment[], now: Date = new Date()): Issu
         code: 'cabin-class-mismatch',
         message: `${label}: class ${s.bookingClass} maps to ${CABIN_META[fromClass].label.toLowerCase()}, not ${CABIN_META[s.cabin].label.toLowerCase()}.`,
         detail: 'AA re-reads the cabin from the class, so the link will keep the class.',
+        segmentId: s.id,
+      });
+    }
+
+    if (s.depDate && !parseIsoDate(s.depDate)) {
+      issues.push({
+        level: 'error',
+        code: 'impossible-date',
+        message: `${label}: ${s.depDate} is not a real date.`,
+        detail: 'Check the day and month. 29 February only exists in a leap year.',
+        segmentId: s.id,
+      });
+    } else if (s.depDate && daysBetweenIso(today, s.depDate) > BOOKING_WINDOW_DAYS) {
+      issues.push({
+        level: 'warning',
+        code: 'too-far-ahead',
+        message: `${label} on ${formatLongDate(s.depDate)} is probably not on sale yet.`,
+        detail: `aa.com sells about ${BOOKING_WINDOW_DAYS} days ahead — this date should open around ${formatLongDate(addDaysIso(s.depDate, -BOOKING_WINDOW_DAYS))}. If you meant an earlier year, pin it in the paste panel.`,
         segmentId: s.id,
       });
     }

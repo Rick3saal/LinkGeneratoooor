@@ -160,7 +160,8 @@ If the pasted note names the operator but not its flight number, the row also of
 schedules**. It opens a Google Flights search prefilled with the operator, route and date. The app
 is static and has no live inventory API, so search results are not scraped or imported: edit the
 flight number, local date/time and booking class from the result, then save that generated AA link
-in **Alternative links** before trying another option. You can keep several variants in the panel.
+in **Alternative links** before trying another option. You can keep several variants in the panel;
+they are stored in this browser and survive a refresh.
 
 ---
 

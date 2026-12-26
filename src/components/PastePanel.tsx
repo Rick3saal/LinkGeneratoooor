@@ -2,7 +2,7 @@ import { ClipboardPaste, Eraser, FileText, TriangleAlert, X } from 'lucide-react
 import { useState } from 'react';
 import { cn } from '../lib/cn';
 import type { ParseStats } from '../lib/parse';
-import { EXAMPLES, EXAMPLE_LABELS } from '../lib/samples';
+import { EXAMPLE_LABELS, LIVE_EXAMPLES } from '../lib/samples';
 import { Button, Card, CardHead } from './ui';
 
 interface Props {
@@ -119,7 +119,7 @@ export function PastePanel({
 
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-[10px] uppercase tracking-[0.14em] text-faint">Examples</span>
-          {EXAMPLES.map((example, index) => (
+          {LIVE_EXAMPLES.map((example, index) => (
             <button
               key={example.label}
               type="button"
