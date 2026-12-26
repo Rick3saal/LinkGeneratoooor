@@ -14,28 +14,33 @@ import { analyze } from './lib/analyze';
 import { oneSlicePerSegment } from './lib/slices';
 import { cabinForClass } from './lib/classes';
 import { makeSegment, parseItinerary, type ParseStats } from './lib/parse';
-import { EXAMPLES } from './lib/samples';
-import type { LinkAlternativeDraft, SavedLinkAlternative } from './lib/alternatives';
+import { LIVE_EXAMPLES } from './lib/samples';
+import {
+  loadAlternatives,
+  storeAlternatives,
+  type LinkAlternativeDraft,
+  type SavedLinkAlternative,
+} from './lib/alternatives';
 import { DEFAULT_BUILD_OPTIONS, type BuildOptions, type Issue, type Segment } from './lib/types';
 
 const SLICE_THRESHOLD_HOURS = 4;
 
 export default function App() {
-  const bootstrap = useMemo(() => parseItinerary(EXAMPLES[0].text), []);
+  const bootstrap = useMemo(() => parseItinerary(LIVE_EXAMPLES[0].text), []);
 
-  const [text, setText] = useState(EXAMPLES[0].text);
+  const [text, setText] = useState(LIVE_EXAMPLES[0].text);
   const [segments, setSegments] = useState<Segment[]>(bootstrap.segments);
   const [parseIssues, setParseIssues] = useState<Issue[]>(bootstrap.issues);
   const [stats, setStats] = useState<ParseStats | null>(bootstrap.stats);
   const [options, setOptions] = useState<BuildOptions>(DEFAULT_BUILD_OPTIONS);
-  const [savedAlternatives, setSavedAlternatives] = useState<SavedLinkAlternative[]>([]);
+  const [savedAlternatives, setSavedAlternatives] = useState<SavedLinkAlternative[]>(loadAlternatives);
   const [threshold, setThreshold] = useState(SLICE_THRESHOLD_HOURS);
   const [yearOverride, setYearOverride] = useState<number | null>(null);
   const [dbReady, setDbReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
   const [decodeOpen, setDecodeOpen] = useState(false);
 
-  const parsedKey = useRef(`${EXAMPLES[0].text}|null`);
+  const parsedKey = useRef(`${LIVE_EXAMPLES[0].text}|null`);
   const editedSinceParse = useRef(false);
   const [resetNotice, setResetNotice] = useState(false);
 
@@ -153,6 +158,8 @@ export default function App() {
       ...prev,
     ]);
   };
+
+  useEffect(() => storeAlternatives(savedAlternatives), [savedAlternatives]);
 
   const removeAlternative = (id: string) => {
     setSavedAlternatives((prev) => prev.filter((alternative) => alternative.id !== id));

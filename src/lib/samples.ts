@@ -1,3 +1,6 @@
+import { BOOKING_WINDOW_DAYS } from './checks';
+import { addDaysIso, daysBetweenIso, inferYear, isoDate, parseIsoDate } from './time';
+
 export interface Sample {
   label: string;
   note: string;
@@ -67,3 +70,44 @@ export const EXAMPLES: Sample[] = [
 ];
 
 export const EXAMPLE_LABELS = EXAMPLES.map((e) => e.label);
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const DATE_TOKEN = new RegExp(`\\b(\\d{2})(${MONTHS.join('|')})\\b`, 'g');
+
+/**
+ * The examples as the app should show them today. Their recorded dates are kept
+ * while every flight is on sale; otherwise the whole trip moves by full weeks
+ * (same weekdays, same gaps) to start about two months from now.
+ * `EXAMPLES` itself never changes: the golden-link tests depend on it.
+ */
+export function examplesFor(now: Date = new Date()): Sample[] {
+  const today = isoDate(now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate());
+  return EXAMPLES.map((example) => {
+    const tokens = [...example.text.matchAll(DATE_TOKEN)];
+    if (!tokens.length) return example;
+    const iso = (day: string, month: string, year: number) =>
+      isoDate(year, MONTHS.indexOf(month) + 1, Number(day));
+    const [, firstDay, firstMonth] = tokens[0];
+    const year = inferYear(MONTHS.indexOf(firstMonth) + 1, Number(firstDay), now, 0);
+    const first = iso(firstDay, firstMonth, year);
+    // Examples run forwards, so an earlier-looking date belongs to the next year.
+    const resolve = (day: string, month: string) => {
+      const date = iso(day, month, year);
+      return date < first ? iso(day, month, year + 1) : date;
+    };
+    const last = tokens.map((t) => resolve(t[1], t[2])).sort().at(-1) ?? first;
+    if (daysBetweenIso(today, last) <= BOOKING_WINDOW_DAYS) return example;
+
+    const shift = -Math.floor((daysBetweenIso(today, first) - 60) / 7) * 7;
+    return {
+      ...example,
+      text: example.text.replace(DATE_TOKEN, (_, day: string, month: string) => {
+        const moved = parseIsoDate(addDaysIso(resolve(day, month), shift));
+        return moved ? `${String(moved.day).padStart(2, '0')}${MONTHS[moved.month - 1]}` : `${day}${month}`;
+      }),
+    };
+  });
+}
+
+/** What the UI offers, fixed for the lifetime of the page. */
+export const LIVE_EXAMPLES = examplesFor();

@@ -103,7 +103,11 @@ export function hhmm(hour: number, minute: number): string {
 export function parseIsoDate(value: string): { year: number; month: number; day: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!m) return null;
-  return { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  // Reject dates no calendar has: Date.UTC would roll 30 Feb over to 2 March.
+  const real = new Date(Date.UTC(year, month - 1, day));
+  if (real.getUTCMonth() !== month - 1 || real.getUTCDate() !== day) return null;
+  return { year, month, day };
 }
 
 export function parseHhmm(value: string): { hour: number; minute: number } | null {
