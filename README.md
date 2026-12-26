@@ -1,6 +1,7 @@
 # El 3asool Scoop · العسول سكوب
 
-**GDS itinerary → aa.com metasearch deep link.** Paste the lines you already have in Sabre, get
+**GDS itinerary → aa.com or delta.com link.** Delta trips are described in
+[Delta links](#delta-links); the rest of this page is about American. Paste the lines you already have in Sabre, get
 the `aa.com/goto/metasearch?ITEN=…` hand-off that opens those exact flights — with **one booking
 class per segment**, so mixed-cabin itineraries that aa.com's own multi-city form refuses to build
 still open in one click.
@@ -49,9 +50,10 @@ uses `base: './'`, so a sub-path deployment works without changes.
    identifies it.
 3. **Groups the segments into slices** (“directions”). A connection longer than 4 h (a stopover), a
    different airport, or a return to where the slice began starts a new slice. Every break can be
-   overridden by hand, or **Separate every flight** makes each row its own AA city pair.
-4. **Builds the envelope** — 21 comma-separated fields, percent-encoded — and hands you the link,
-   a copy button, and a field-by-field decoder of what you are about to send.
+   overridden in the flight's details, or **More options → Treat every flight as a separate trip**
+   makes each row its own AA city pair.
+4. **Builds the envelope** — 21 comma-separated fields, percent-encoded — and hands you the link
+   with an open and a copy button.
 
 Every field in the itinerary is editable, which is the point: change a class letter from `I` to `Y`
 on the return and the link follows. That is how you assemble a cabin mix the airline's own search
@@ -104,9 +106,6 @@ DIRECT,0,US,multi,4,A1S0C0I0Y0L0,0,JFK,0,LHR,0,0,0,0,0,0,0,0.00,1,
 * `#CARRIER|FLIGHT|CLASS|FROM|TO|DEP_UTC_MS|SLICE_INDEX` — every segment, **class included**.
 
 Full field table, the three verified reference links and the unknowns: **[docs/LINK-FORMAT.md](docs/LINK-FORMAT.md)**.
-You can also decode any link inside the app — **Inspect a link** in the header.
-
----
 
 ---
 
@@ -125,6 +124,22 @@ A2S0C1I0Y0L1   2 adults, 1 child, 1 lap infant
 
 Nine travellers is the ceiling for one aa.com search, so the builder refuses ten, refuses zero,
 and warns when infants outnumber adults (one per adult, the way aa.com counts them).
+
+---
+
+## Delta links
+
+The American / Delta switch follows the pasted flights and can be changed by hand. The format was
+checked against live delta.com pages on 26 Dec 2026:
+
+* **The cabin decides what opens, not the booking class.** `MAIN`, `DPPS` (Premium Select),
+  `FIRST` (domestic First, or true first class on Air France) and `BB1` (Delta One and business).
+* **One cabin per link.** Mixed cabins become one link per direction, which can cost more.
+* **`fareBasis` needs one value per flight** and `price` must be present; both are placeholders, so
+  Delta shows a “Fare Change” notice first.
+* **Only the number of travellers is carried**, not children, seniors or lap infants.
+* Checked: Delta, Air France and KLM flights. Other Delta partners get a warning; airlines Delta
+  does not sell are blocked.
 
 ---
 
@@ -160,7 +175,7 @@ If the pasted note names the operator but not its flight number, the row also of
 schedules**. It opens a Google Flights search prefilled with the operator, route and date. The app
 is static and has no live inventory API, so search results are not scraped or imported: edit the
 flight number, local date/time and booking class from the result, then save that generated AA link
-in **Alternative links** before trying another option. You can keep several variants in the panel;
+in **Saved links** before trying another option. You can keep several variants in the panel;
 they are stored in this browser and survive a refresh.
 
 ---
@@ -177,7 +192,7 @@ they are stored in this browser and survive a refresh.
 * **Availability still rules.** The class must be open on that date.
 * **Coverage.** 8,729 airports with IANA zones. An unknown code can still be used — set its
   timezone by hand in the segment's details.
-* **Not affiliated with American Airlines.** Use it for itineraries you are entitled to sell.
+* **Not affiliated with American Airlines or Delta.** Use it for itineraries you are entitled to sell.
 
 ---
 
@@ -189,6 +204,7 @@ src/
     parse.ts      GDS line grammar → segments (+ additional-block merge)
     slices.ts     absolute times, slice detection, connection checks
     aaLink.ts     envelope builder + decoder + field documentation
+    deltaLink.ts  delta.com links: cabins, limits, one link per direction
     checks.ts     field-level and commercial checks
     analyze.ts    one pass: plan → validate → link
     carriers.ts   carrier directory: names, “will aa.com price it?”, OPERATED BY → code
@@ -196,7 +212,7 @@ src/
     alternatives.ts saved link snapshots and flight summaries
     airports.ts   lazy airport/timezone table + ranked search
     time.ts       Intl-based IANA math (wall clock → UTC, DST safe)
-  components/     UI (paste, itinerary editor, link panel, inspector…)
+  components/     UI (paste, itinerary editor, link panel)
   __tests__/      golden links, parser cases, render smoke tests
 public/
   airports.json   generated from OpenTravelData (see below)
@@ -229,6 +245,7 @@ platform rather than a hard-coded table.
 src/__tests__/aaLink.test.ts    three golden links, byte-exact, plus decoder + validation
 src/__tests__/passengers.test.ts  passenger mix → field 5, incl. a recorded two-adult link
 src/__tests__/codeshare.test.ts   OPERATED BY grammar, codeshare checks, operating-flight swap
+src/__tests__/deltaLink.test.ts Delta links that were opened on delta.com, cabins, limits
 src/__tests__/parse.test.ts     token grammar, additional block, year inference, slices, DST
 src/__tests__/scheduleSearch.test.ts operating-carrier Google Flights search queries
 src/__tests__/userItineraries.test.ts confirmed links, per-flight slices, codeshares, passengers

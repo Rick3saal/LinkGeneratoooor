@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ChecksPanel } from '../components/ChecksPanel';
-import { Inspector } from '../components/Inspector';
 import { ItineraryPanel } from '../components/ItineraryPanel';
 import { LinkPanel } from '../components/LinkPanel';
 import { analyze } from '../lib/analyze';
@@ -40,7 +39,7 @@ describe('analysis over the real examples', () => {
 });
 
 describe('components render', () => {
-  it('renders the itinerary, checks, link and inspector', () => {
+  it('renders the itinerary, checks and link', () => {
     const { parsed, analysis } = build(EX2.text);
     const noop = () => undefined;
 
@@ -48,36 +47,35 @@ describe('components render', () => {
       <>
         <ItineraryPanel
           plan={analysis.plan}
+          airline="AA"
           hasManualSlices={false}
           onPatch={noop}
           onRemove={noop}
           onMove={noop}
           onAdd={noop}
           onResetSlices={noop}
-          onSplitEveryFlight={noop}
         />
         <ChecksPanel issues={analysis.issues} segments={parsed.segments} />
         <LinkPanel
           analysis={analysis}
           options={options}
           onOptionsChange={noop}
+        onAirlineChange={noop}
+        onDeltaCabin={noop}
           savedAlternatives={[]}
           onSaveAlternative={noop}
           onRemoveAlternative={noop}
         />
-        <Inspector link={analysis.link} />
       </>,
     );
 
-    expect(html).toContain('The itinerary');
-    expect(html).toContain('Separate every flight');
-    expect(html).toContain('Alternative links');
+    expect(html).toContain('Check the flights');
+    expect(html).toContain('Saved links');
     expect(html).toContain('Open on aa.com');
-    expect(html).toContain('Inside the link');
     expect(html).toContain('JFK');
   });
 
-  it('renders the passenger controls in the open, not behind a menu', () => {
+  it('renders every passenger control', () => {
     const { analysis } = build(EX2.text);
     const noop = () => undefined;
     const html = renderToStaticMarkup(
@@ -85,17 +83,17 @@ describe('components render', () => {
         analysis={analysis}
         options={{ ...options, passengers: { ...options.passengers, adults: 2 } }}
         onOptionsChange={noop}
+        onAirlineChange={noop}
+        onDeltaCabin={noop}
         savedAlternatives={[]}
         onSaveAlternative={noop}
         onRemoveAlternative={noop}
       />,
     );
 
-    expect(html).toContain('Passengers');
     for (const label of ['Adults', 'Seniors', 'Children', 'Youth', 'Infants', 'Lap infants']) {
       expect(html).toContain(label);
     }
-    expect(html).toContain('A2S0C0I0Y0L0');
     expect(html).toContain('Open on aa.com');
   });
 
@@ -114,13 +112,13 @@ describe('components render', () => {
     const html = renderToStaticMarkup(
       <ItineraryPanel
         plan={analysis.plan}
+        airline="AA"
         hasManualSlices={false}
         onPatch={noop}
         onRemove={noop}
         onMove={noop}
         onAdd={noop}
         onResetSlices={noop}
-        onSplitEveryFlight={noop}
       />,
     );
 
@@ -136,15 +134,15 @@ describe('components render', () => {
     const html = renderToStaticMarkup(
       <ItineraryPanel
         plan={analysis.plan}
+        airline="AA"
         hasManualSlices={false}
         onPatch={noop}
         onRemove={noop}
         onMove={noop}
         onAdd={noop}
         onResetSlices={noop}
-        onSplitEveryFlight={noop}
       />,
     );
-    expect(html).toContain('No segments yet');
+    expect(html).toContain('No flights yet');
   });
 });

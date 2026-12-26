@@ -4,6 +4,7 @@ import { COMMON_TIMEZONES } from '../lib/airports';
 import { ALL_CLASSES, CABINS, CABIN_META } from '../lib/classes';
 import { carrierName, looksLikeCodeshareNumber } from '../lib/carriers';
 import { cn } from '../lib/cn';
+import type { Airline } from '../lib/deltaLink';
 import type { SliceItem } from '../lib/slices';
 import { parseDateToken, parseTimeToken } from '../lib/parse';
 import { formatDuration, formatShortDate, formatTimezoneLabel, isoDate, pad2 } from '../lib/time';
@@ -16,6 +17,7 @@ export const SLICE_COLORS = ['#f7c948', '#60a5fa', '#a78bfa', '#34d399', '#fb718
 
 interface Props {
   item: SliceItem;
+  airline: Airline;
   sliceIndex: number;
   onChange: (patch: Partial<Segment>) => void;
   onRemove: () => void;
@@ -155,6 +157,7 @@ function parseTimeInput(draft: string): string | null {
 
 export function SegmentRow({
   item,
+  airline,
   sliceIndex,
   onChange,
   onRemove,
@@ -167,6 +170,7 @@ export function SegmentRow({
     // needs the user, so those rows open themselves.
     const op = item.segment.operatingCarrier;
     return (
+      airline === 'AA' &&
       !!op &&
       !!item.segment.carrier &&
       op.toUpperCase() !== item.segment.carrier.toUpperCase() &&
@@ -180,7 +184,8 @@ export function SegmentRow({
   const opCode = s.operatingCarrier ?? '';
   const isCodeshare = !!opCode && !!s.carrier && opCode.toUpperCase() !== s.carrier.toUpperCase();
   /** Partner codeshare with no operating number yet — aa.com will likely miss it. */
-  const needsOperatingNumber = isCodeshare && s.carrier.toUpperCase() !== 'AA' && !s.operatingFlight;
+  const needsOperatingNumber =
+    airline === 'AA' && isCodeshare && s.carrier.toUpperCase() !== 'AA' && !s.operatingFlight;
   const sendingOperating = s.sendAs === 'operating' && !!s.operatingFlight;
   const canSendOperating = !!opCode && !!s.operatingFlight;
   const scheduleSearchUrl = googleFlightsSearchUrl(s);
@@ -243,7 +248,7 @@ export function SegmentRow({
             title={
               s.bookingClass
                 ? `Booking class ${s.bookingClass}`
-                : 'Missing booking class — AA needs this letter'
+                : 'Missing booking class'
             }
           >
             <option value="">–</option>
@@ -298,14 +303,7 @@ export function SegmentRow({
           </div>
 
           <div className="ml-auto hidden items-center gap-1 sm:flex">
-            {offsetLabel ? (
-              <span
-                title={`${tz} · ${offsetLabel}`}
-                className="hidden items-center rounded-md border border-line bg-panel-3 px-1.5 py-0.5 font-mono text-[10px] text-faint sm:inline-flex"
-              >
-                {offsetLabel}
-              </span>
-            ) : (
+            {!offsetLabel && (
               <span
                 title="No timezone for this airport"
                 className="hidden items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-300 sm:inline-flex"
@@ -398,11 +396,6 @@ export function SegmentRow({
               sends {opCode} {s.operatingFlight}
             </span>
           )}
-          {!Number.isNaN(item.depUtc) && (
-            <span className="ml-auto hidden font-mono text-[10px] text-faint/80 md:inline">
-              {new Date(item.depUtc).toISOString().slice(11, 16)}Z
-            </span>
-          )}
         </div>
 
         {/* expanded */}
@@ -413,7 +406,7 @@ export function SegmentRow({
                 <Toggle
                   checked={!!item.newSlice}
                   onChange={(next) => onChange({ newSliceOverride: next })}
-                  label="Starts a new slice"
+                  label="Starts a new trip"
                   hint={
                     item.autoNewSlice
                       ? 'Detected automatically (long stay or different airport)'
@@ -559,18 +552,20 @@ export function SegmentRow({
                   }
                 />
 
-                <p className="text-[9.5px] leading-snug text-faint">
-                  aa.com finds a flight by carrier + flight number. It carries AA, AA codeshares
-                  and partner prime flights — a partner's codeshare of another partner's metal
-                  (like {s.carrier} {s.flightNumber}
-                  {isCodeshare ? ` on ${opCode}` : ''}) is usually invisible to it. Send the
-                  operating number, or the AA codeshare, when the link comes back empty.
-                </p>
+                {airline === 'AA' && (
+                  <p className="text-[9.5px] leading-snug text-faint">
+                    aa.com finds a flight by carrier + flight number. It carries AA, AA codeshares
+                    and partner prime flights — a partner's codeshare of another partner's metal
+                    (like {s.carrier} {s.flightNumber}
+                    {isCodeshare ? ` on ${opCode}` : ''}) is usually invisible to it. Send the
+                    operating number, or the AA codeshare, when the link comes back empty.
+                  </p>
+                )}
                 {scheduleSearchUrl && (
                   <p className="text-[9.5px] leading-snug text-sky-200/65">
                     Google Flights opens with this route, date and operator. Results are not
                     imported; enter the flight, local times and booking class above, then save the
-                    resulting AA link as an alternative.
+                    resulting link.
                   </p>
                 )}
               </div>

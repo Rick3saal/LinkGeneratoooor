@@ -225,5 +225,4 @@ https://www.aa.com/goto/metasearch?ITEN=DIRECT%2C0%2CUS%2Cmulti%2C4%2CA1S0C0I0Y0
 * The maximum number of slices. The AA form exposes five; the builder refuses more.
 * Whether the carried price (field 17) influences anything beyond display. `0.00` works.
 
-If you learn more, the field table lives in `src/lib/aaLink.ts` (`ITEN_FIELD_DOCS`) and the docs
-panel in the app reads straight from it.
+If you learn more, the field table lives in `src/lib/aaLink.ts` (`ITEN_FIELD_DOCS`).

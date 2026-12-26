@@ -355,7 +355,7 @@ export function parseSegmentLine(
     }
   }
 
-  const derivedCabin = cabin ?? cabinForClass(bookingClass) ?? 'ECONOMY';
+  const derivedCabin = cabin ?? cabinForClass(bookingClass, carrierHit.carrier) ?? 'ECONOMY';
 
   // 7. arrival day offset
   let arrDayOffset = arr?.dayOffset ?? 0;
@@ -503,6 +503,10 @@ export function parseAdditionalLine(raw: string, opts: ParseOptions = {}): Addit
 /* Whole document                                                      */
 /* ------------------------------------------------------------------ */
 
+/** Whether the pasted row spelled its cabin out, which beats guessing from the class. */
+const namesCabin = (raw: string | undefined): boolean =>
+  !!raw && raw.split(/\s+/).some((token) => parseCabinWord(token) !== null);
+
 export function parseItinerary(text: string, opts: ParseOptions = {}): ParseResult {
   const issues: Issue[] = [];
   const segments: Segment[] = [];
@@ -622,8 +626,8 @@ export function parseItinerary(text: string, opts: ParseOptions = {}): ParseResu
       }
       if (entry.bookingClass) target.bookingClass = entry.bookingClass;
       if (!target.carrier) target.carrier = entry.carrier;
-      const fromClass = cabinForClass(target.bookingClass);
-      if (fromClass && !target.cabin) target.cabin = fromClass;
+      const fromClass = cabinForClass(target.bookingClass, target.carrier);
+      if (fromClass && !namesCabin(target.raw)) target.cabin = fromClass;
     });
   }
 

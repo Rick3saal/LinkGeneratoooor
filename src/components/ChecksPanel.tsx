@@ -1,7 +1,8 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { cn } from '../lib/cn';
 import type { Issue, IssueLevel, Segment } from '../lib/types';
-import { Card, CardHead } from './ui';
+import { Card } from './ui';
 
 const ICONS = {
   error: CircleAlert,
@@ -28,36 +29,38 @@ export function ChecksPanel({
   issues: Issue[];
   segments: Segment[];
 }) {
+  const [showNotes, setShowNotes] = useState(false);
+  const problems = issues.filter((issue) => issue.level !== 'info');
+  const notes = issues.length - problems.length;
+  const shown = showNotes ? issues : problems;
+  if (!issues.length) return null;
+
   const indexOf = (id?: string) =>
     id ? segments.findIndex((s) => s.id === id) : -1;
 
   return (
     <Card>
-      <CardHead
-        title="Checks"
-        icon={<CircleCheck className="h-3.5 w-3.5" />}
-        subtitle="Everything the link needs, plus what AA will quietly ignore."
-        right={
-          issues.length > 0 ? (
-            <span className="rounded-full border border-line bg-panel-2 px-2 py-0.5 font-mono text-[10px] text-muted">
-              {issues.length}
-            </span>
-          ) : null
-        }
-      />
-      <div className="space-y-1.5 p-3">
-        {issues.length === 0 ? (
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-2.5">
-            <CircleCheck className="h-4 w-4 text-emerald-400" />
-            <div>
-              <p className="text-[12px] font-medium text-emerald-200">All checks passed</p>
-              <p className="text-[10.5px] text-emerald-200/60">
-                Every airport resolved, every class present, the timing adds up.
-              </p>
-            </div>
-          </div>
-        ) : (
-          issues.map((issue, i) => {
+      <div className="flex items-center gap-2 px-4 py-2.5">
+        <CircleCheck className={cn('h-3.5 w-3.5', problems.length ? 'text-faint' : 'text-emerald-400')} />
+        <p className="text-[12px] text-ink">
+          {problems.length
+            ? `${problems.length} thing${problems.length === 1 ? '' : 's'} to check`
+            : 'No problems found'}
+        </p>
+        {notes > 0 && (
+          <button
+            type="button"
+            aria-expanded={showNotes}
+            onClick={() => setShowNotes((v) => !v)}
+            className="ml-auto text-[10.5px] text-faint hover:text-ink"
+          >
+            {showNotes ? 'Hide' : 'Show'} {notes} note{notes === 1 ? '' : 's'}
+          </button>
+        )}
+      </div>
+      {shown.length > 0 && (
+        <div className="space-y-1.5 px-3 pb-3">
+          {shown.map((issue, i) => {
             const Icon = ICONS[issue.level];
             const segIndex = indexOf(issue.segmentId);
             return (
@@ -74,14 +77,14 @@ export function ChecksPanel({
                 </div>
                 {segIndex >= 0 && (
                   <span className="mt-0.5 shrink-0 rounded border border-line-2 bg-panel-3 px-1.5 py-[1px] font-mono text-[9.5px] text-faint">
-                    seg {segIndex + 1}
+                    flight {segIndex + 1}
                   </span>
                 )}
               </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
     </Card>
   );
 }

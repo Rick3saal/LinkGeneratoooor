@@ -1,20 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { ChecksPanel } from './components/ChecksPanel';
-import { DecodeModal } from './components/DecodeModal';
-import { Header, Hero } from './components/Header';
-import { Inspector } from './components/Inspector';
+import { Header } from './components/Header';
 import { ItineraryPanel } from './components/ItineraryPanel';
 import { LinkPanel } from './components/LinkPanel';
 import { PastePanel } from './components/PastePanel';
-import { HowItWorks } from './components/HowItWorks';
 import { Button, Card, CopyButton } from './components/ui';
 import { loadAirportTable, lookupAirport } from './lib/airports';
 import { analyze } from './lib/analyze';
+import { detectAirline, type Airline, type DeltaCabinChoice } from './lib/deltaLink';
 import { oneSlicePerSegment } from './lib/slices';
 import { cabinForClass } from './lib/classes';
 import { makeSegment, parseItinerary, type ParseStats } from './lib/parse';
-import { LIVE_EXAMPLES } from './lib/samples';
 import {
   loadAlternatives,
   storeAlternatives,
@@ -23,24 +20,24 @@ import {
 } from './lib/alternatives';
 import { DEFAULT_BUILD_OPTIONS, type BuildOptions, type Issue, type Segment } from './lib/types';
 
+/** A stop longer than this starts a new trip (the return, a stopover) instead of a connection. */
 const SLICE_THRESHOLD_HOURS = 4;
 
 export default function App() {
-  const bootstrap = useMemo(() => parseItinerary(LIVE_EXAMPLES[0].text), []);
-
-  const [text, setText] = useState(LIVE_EXAMPLES[0].text);
-  const [segments, setSegments] = useState<Segment[]>(bootstrap.segments);
-  const [parseIssues, setParseIssues] = useState<Issue[]>(bootstrap.issues);
-  const [stats, setStats] = useState<ParseStats | null>(bootstrap.stats);
+  const [text, setText] = useState('');
+  const [segments, setSegments] = useState<Segment[]>([]);
+  const [parseIssues, setParseIssues] = useState<Issue[]>([]);
+  const [stats, setStats] = useState<ParseStats | null>(null);
+  /** null = follow the flights that were pasted */
+  const [airlineChoice, setAirlineChoice] = useState<Airline | null>(null);
+  const [deltaCabins, setDeltaCabins] = useState<DeltaCabinChoice>({});
   const [options, setOptions] = useState<BuildOptions>(DEFAULT_BUILD_OPTIONS);
   const [savedAlternatives, setSavedAlternatives] = useState<SavedLinkAlternative[]>(loadAlternatives);
-  const [threshold, setThreshold] = useState(SLICE_THRESHOLD_HOURS);
   const [yearOverride, setYearOverride] = useState<number | null>(null);
   const [dbReady, setDbReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
-  const [decodeOpen, setDecodeOpen] = useState(false);
 
-  const parsedKey = useRef(`${LIVE_EXAMPLES[0].text}|null`);
+  const parsedKey = useRef('|null');
   const editedSinceParse = useRef(false);
   const [resetNotice, setResetNotice] = useState(false);
 
@@ -65,20 +62,26 @@ export default function App() {
       setSegments(result.segments);
       setParseIssues(result.issues);
       setStats(result.stats);
+      setAirlineChoice(null);
+      setDeltaCabins({});
       parsedKey.current = key;
     }, 320);
     return () => window.clearTimeout(handle);
   }, [text, yearOverride]);
 
+  const airline = airlineChoice ?? detectAirline(segments);
+
   const analysis = useMemo(() => {
     if (!dbReady) return null;
     return analyze(segments, options, {
       lookup: lookupAirport,
-      thresholdHours: threshold,
+      thresholdHours: SLICE_THRESHOLD_HOURS,
+      airline,
+      deltaCabins,
       parseIssues,
       now: new Date(),
     });
-  }, [segments, options, threshold, parseIssues, dbReady]);
+  }, [segments, options, airline, deltaCabins, parseIssues, dbReady]);
 
   const hasManualSlices = segments.some(
     (s) => s.newSliceOverride === true || s.newSliceOverride === false,
@@ -97,7 +100,7 @@ export default function App() {
         if (patch.bookingClass !== undefined) {
           next.classConflict = undefined;
           if (patch.cabin === undefined) {
-            const derived = cabinForClass(patch.bookingClass);
+            const derived = cabinForClass(patch.bookingClass, next.carrier);
             if (derived) next.cabin = derived;
           }
         }
@@ -130,7 +133,7 @@ export default function App() {
       return [
         ...prev,
         makeSegment({
-          carrier: 'AA',
+          carrier: last?.carrier ?? airline,
           origin: last?.destination ?? '',
           destination: '',
           depDate: last?.depDate ?? new Date().toISOString().slice(0, 10),
@@ -168,13 +171,14 @@ export default function App() {
   const patchOptions = (patch: Partial<BuildOptions>) =>
     setOptions((prev) => ({ ...prev, ...patch }));
 
-  const link = analysis?.link;
+  const hasFlights = segments.length > 0;
+  const firstUrl =
+    analysis?.airline === 'DL' ? analysis.deltaLinks[0]?.url : analysis?.link.url;
 
   return (
     <div className="relative z-10 min-h-screen">
       <div className="mx-auto w-full max-w-[1440px] px-3 pb-28 sm:px-5 lg:px-8 xl:pb-14">
-        <Header onInspect={() => setDecodeOpen(true)} />
-        <Hero />
+        <Header />
 
         {dbError && (
           <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-500/25 bg-red-500/[0.07] px-3 py-2">
@@ -194,85 +198,84 @@ export default function App() {
               stats={stats}
               yearOverride={yearOverride}
               onYearOverride={setYearOverride}
-              threshold={threshold}
-              onThreshold={setThreshold}
+              canSplit={!!analysis && analysis.plan.slices.length < analysis.plan.items.length}
+              onSplitEveryFlight={splitEveryFlight}
               resetNotice={resetNotice}
               onDismissResetNotice={() => setResetNotice(false)}
             />
 
-            {analysis ? (
+            {!hasFlights && text.trim() === '' ? null : analysis ? (
               <ItineraryPanel
                 plan={analysis.plan}
+                airline={analysis.airline}
                 hasManualSlices={hasManualSlices}
                 onPatch={patchSegment}
                 onRemove={removeSegment}
                 onMove={moveSegment}
                 onAdd={addSegment}
                 onResetSlices={resetSlices}
-                onSplitEveryFlight={splitEveryFlight}
               />
             ) : (
               <LoadingCard lines={3} />
             )}
 
-            {analysis && <ChecksPanel issues={analysis.issues} segments={segments} />}
+            {analysis && text.trim() !== '' && (
+              <ChecksPanel issues={analysis.issues} segments={segments} />
+            )}
           </div>
 
           <aside className="space-y-4">
-            {analysis && link ? (
-              <>
+            {analysis ? (
                 <LinkPanel
                   analysis={analysis}
                   options={options}
+                  onAirlineChange={(next) => {
+                    setAirlineChoice(next);
+                    setDeltaCabins({});
+                  }}
+                  onDeltaCabin={(slices, cabin) =>
+                    setDeltaCabins((prev) => ({
+                      ...prev,
+                      ...Object.fromEntries(slices.map((slice) => [slice, cabin])),
+                    }))
+                  }
                   onOptionsChange={patchOptions}
                   savedAlternatives={savedAlternatives}
                   onSaveAlternative={saveAlternative}
                   onRemoveAlternative={removeAlternative}
                 />
-                <Inspector link={link} />
-              </>
             ) : (
               <LoadingCard lines={5} />
             )}
           </aside>
         </div>
 
-        <HowItWorks />
-
         <footer className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/70 pt-4 text-[10.5px] text-faint">
           <span className="font-medium text-muted">El 3asool Scoop</span>
-          <span className="text-faint/50">·</span>
-          <span>Built for travel agents who sell AA-marketed itineraries.</span>
           <span className="ml-auto flex items-center gap-2">
             <span dir="rtl" className="text-faint/70">
               العسول سكوب
             </span>
             <span className="text-faint/40">|</span>
-            <span>Not affiliated with American Airlines. Everything runs in your browser.</span>
+            <span>Not affiliated with American Airlines or Delta. Everything runs in your browser.</span>
           </span>
         </footer>
       </div>
 
-      {analysis?.canBuild && link && (
+      {analysis?.canBuild && firstUrl && analysis.deltaLinks.length < 2 && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-panel/95 px-3 py-2 backdrop-blur xl:hidden">
           <div className="mx-auto flex max-w-3xl items-center gap-2">
             <Button
               variant="primary"
               className="flex-1"
-              onClick={() => window.open(link.url, '_blank', 'noopener,noreferrer')}
+              onClick={() => window.open(firstUrl, '_blank', 'noopener,noreferrer')}
             >
-              Open on aa.com
+              Open on {analysis.airline === 'DL' ? 'delta.com' : 'aa.com'}
             </Button>
-            <CopyButton value={link.url} disabled={!analysis.canBuild} />
+            <CopyButton value={firstUrl} />
           </div>
         </div>
       )}
-
-      <DecodeModal
-        open={decodeOpen}
-        initial={link?.url ?? ''}
-        onClose={() => setDecodeOpen(false)}
-      />
     </div>
   );
 }

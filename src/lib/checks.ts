@@ -2,14 +2,20 @@ import { cabinForClass } from './classes';
 import { CABIN_META } from './classes';
 import { isAaSellable, labelCarrier, looksLikeCodeshareNumber } from './carriers';
 import { addDaysIso, daysBetweenIso, formatLongDate, formatShortDate, isoDate, parseIsoDate } from './time';
+import type { Airline } from './deltaLink';
 import type { Issue, PassengerCounts, Segment } from './types';
 
 /** American opens a flight for sale 331 days before it departs. */
 export const BOOKING_WINDOW_DAYS = 331;
 
 /** Field-level checks on the (possibly hand-edited) segments. */
-export function segmentChecks(segments: Segment[], now: Date = new Date()): Issue[] {
+export function segmentChecks(
+  segments: Segment[],
+  now: Date = new Date(),
+  airline: Airline = 'AA',
+): Issue[] {
   const issues: Issue[] = [];
+  const site = airline === 'DL' ? 'delta.com' : 'aa.com';
   const today = isoDate(now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate());
 
   segments.forEach((s, index) => {
@@ -37,11 +43,12 @@ export function segmentChecks(segments: Segment[], now: Date = new Date()): Issu
         level: 'error',
         code: 'missing-time',
         message: `${label} has no departure date/time.`,
-        detail: 'AA needs the local departure time to place the flight.',
+        detail: 'The link needs the local departure time to find the flight.',
         segmentId: s.id,
       });
     }
-    if (!s.bookingClass) {
+    // Delta opens by cabin, so only AA needs the letter and its cabin to agree.
+    if (!s.bookingClass && airline === 'AA') {
       issues.push({
         level: 'error',
         code: 'missing-class',
@@ -62,7 +69,7 @@ export function segmentChecks(segments: Segment[], now: Date = new Date()): Issu
     }
 
     const fromClass = cabinForClass(s.bookingClass);
-    if (fromClass && s.cabin && fromClass !== s.cabin) {
+    if (airline === 'AA' && fromClass && s.cabin && fromClass !== s.cabin) {
       issues.push({
         level: 'info',
         code: 'cabin-class-mismatch',
@@ -85,7 +92,7 @@ export function segmentChecks(segments: Segment[], now: Date = new Date()): Issu
         level: 'warning',
         code: 'too-far-ahead',
         message: `${label} on ${formatLongDate(s.depDate)} is probably not on sale yet.`,
-        detail: `aa.com sells about ${BOOKING_WINDOW_DAYS} days ahead — this date should open around ${formatLongDate(addDaysIso(s.depDate, -BOOKING_WINDOW_DAYS))}. If you meant an earlier year, pin it in the paste panel.`,
+        detail: `${site} sells about ${BOOKING_WINDOW_DAYS} days ahead — this date should open around ${formatLongDate(addDaysIso(s.depDate, -BOOKING_WINDOW_DAYS))}. If you meant an earlier year, set it under More options.`,
         segmentId: s.id,
       });
     }
@@ -95,11 +102,61 @@ export function segmentChecks(segments: Segment[], now: Date = new Date()): Issu
         level: 'warning',
         code: 'past-date',
         message: `${label} departs on a past date (${s.depDate}).`,
-        detail: 'aa.com will not price a departure in the past.',
+        detail: `${site} will not price a departure in the past.`,
         segmentId: s.id,
       });
     }
   });
+
+  if (airline === 'AA') issues.push(...aaCarrierChecks(segments));
+
+  // ---- Year inference ---------------------------------------------
+  // A bare `19JAN` becomes the *next* 19 January from today. Get that wrong and
+  // every timestamp in the envelope is a year out — the classic "aa.com says it
+  // cannot find that flight" with no other visible symptom.
+  const inferredYears = [
+    ...new Set(
+      segments.filter((s) => s.yearInferred && s.depDate).map((s) => s.depDate.slice(0, 4)),
+    ),
+  ].sort();
+  if (inferredYears.length) {
+    const samples = segments
+      .filter((s) => s.yearInferred && s.depDate)
+      .slice(0, 3)
+      .map((s) => formatShortDate(s.depDate))
+      .join(', ');
+    issues.push({
+      level: 'info',
+      code: 'inferred-year',
+      message: `Dates without a year were read as ${inferredYears.join(', ')} (${samples}).`,
+      detail:
+        'A bare date gets its next occurrence from today. Set the year under More options if that is not the one you meant — a year out and the hand-off finds nothing.',
+    });
+  }
+
+  const cabins = [...new Set(segments.filter((s) => s.cabin).map((s) => s.cabin))];
+  if (airline === 'AA' && cabins.length > 1) {
+    const summary = cabins
+      .map((cabin) => {
+        const n = segments.filter((s) => s.cabin === cabin).length;
+        return `${n} × ${CABIN_META[cabin].label}`;
+      })
+      .join(' + ');
+    issues.push({
+      level: 'info',
+      code: 'mixed-cabin',
+      message: `Mixed cabin itinerary — ${summary}.`,
+      detail:
+        'That is the point of this tool: the link carries a class per segment, so aa.com opens the whole trip even when its own search would not build it.',
+    });
+  }
+
+  return issues;
+}
+
+/** What aa.com can and cannot find by carrier + flight number. */
+function aaCarrierChecks(segments: Segment[]): Issue[] {
+  const issues: Issue[] = [];
 
   // ---- Codeshares -------------------------------------------------
   // A GDS row carries the *marketing* carrier; the footnote carries the metal.
@@ -196,47 +253,6 @@ export function segmentChecks(segments: Segment[], now: Date = new Date()): Issu
       code: 'mixed-carriers',
       message: `Mixed marketing carriers: ${carriers.map(labelCarrier).join(', ')}.`,
       detail: `aa.com prices AA and partner prime flights. Any ${partners.join(', ')} codeshare of another carrier's metal has to be sent under its operating number.`,
-    });
-  }
-
-  // ---- Year inference ---------------------------------------------
-  // A bare `19JAN` becomes the *next* 19 January from today. Get that wrong and
-  // every timestamp in the envelope is a year out — the classic "aa.com says it
-  // cannot find that flight" with no other visible symptom.
-  const inferredYears = [
-    ...new Set(
-      segments.filter((s) => s.yearInferred && s.depDate).map((s) => s.depDate.slice(0, 4)),
-    ),
-  ].sort();
-  if (inferredYears.length) {
-    const samples = segments
-      .filter((s) => s.yearInferred && s.depDate)
-      .slice(0, 3)
-      .map((s) => formatShortDate(s.depDate))
-      .join(', ');
-    issues.push({
-      level: 'info',
-      code: 'inferred-year',
-      message: `Dates without a year were read as ${inferredYears.join(', ')} (${samples}).`,
-      detail:
-        'A bare date gets its next occurrence from today. Pin the year in the paste panel if that is not the one you meant — a year out and the hand-off finds nothing.',
-    });
-  }
-
-  const cabins = [...new Set(segments.filter((s) => s.cabin).map((s) => s.cabin))];
-  if (cabins.length > 1) {
-    const summary = cabins
-      .map((cabin) => {
-        const n = segments.filter((s) => s.cabin === cabin).length;
-        return `${n} × ${CABIN_META[cabin].label}`;
-      })
-      .join(' + ');
-    issues.push({
-      level: 'info',
-      code: 'mixed-cabin',
-      message: `Mixed cabin itinerary — ${summary}.`,
-      detail:
-        'That is the point of this tool: the link carries a class per segment, so aa.com opens the whole trip even when its own search would not build it.',
     });
   }
 

@@ -1,11 +1,22 @@
 import { buildAaLink, type BuiltLink } from './aaLink';
 import { passengerChecks, segmentChecks } from './checks';
+import {
+  buildDeltaLinks,
+  isDomesticUs,
+  type Airline,
+  type DeltaCabinChoice,
+  type DeltaLink,
+} from './deltaLink';
 import { planSlices, type SlicePlan } from './slices';
 import type { AirportLookup, BuildOptions, Issue, IssueLevel, Segment } from './types';
 
 export interface AnalysisContext {
   lookup: AirportLookup;
   thresholdHours: number;
+  /** Whose site the link opens. Defaults to American. */
+  airline?: Airline;
+  /** Delta cabins picked by hand, per slice. */
+  deltaCabins?: DeltaCabinChoice;
   now?: Date;
   /** Issues produced by the text parser (document level). */
   parseIssues?: Issue[];
@@ -13,7 +24,10 @@ export interface AnalysisContext {
 
 export interface Analysis {
   plan: SlicePlan;
+  airline: Airline;
   link: BuiltLink;
+  /** Delta hand-offs: one, or one per direction when the cabins differ. */
+  deltaLinks: DeltaLink[];
   issues: Issue[];
   counts: Record<IssueLevel, number>;
   canBuild: boolean;
@@ -30,14 +44,23 @@ export function analyze(
   options: BuildOptions,
   ctx: AnalysisContext,
 ): Analysis {
+  const airline = ctx.airline ?? 'AA';
   const plan = planSlices(segments, {
     lookup: ctx.lookup,
-    thresholdHours: ctx.thresholdHours,
+    // Delta sells an international connection of up to a day as one journey.
+    thresholdHours:
+      airline === 'DL' && !isDomesticUs(segments, ctx.lookup)
+        ? Math.max(24, ctx.thresholdHours)
+        : ctx.thresholdHours,
   });
+  const delta =
+    airline === 'DL'
+      ? buildDeltaLinks(plan.slices, options.passengers, ctx.lookup, ctx.deltaCabins)
+      : null;
   const link = buildAaLink({ items: plan.items, slices: plan.slices, options });
   const checks = [
-    ...segmentChecks(segments, ctx.now ?? new Date()),
-    ...passengerChecks(options.passengers),
+    ...segmentChecks(segments, ctx.now ?? new Date(), airline),
+    ...(delta ? [] : passengerChecks(options.passengers)),
   ];
 
   const seen = new Set<string>();
@@ -46,7 +69,7 @@ export function analyze(
     ...(ctx.parseIssues ?? []),
     ...checks,
     ...plan.issues,
-    ...link.errors,
+    ...(delta ? delta.issues : link.errors),
   ]) {
     // Segment-level issues are deduped by code (the parser, the checks and the
     // builder all report the same missing field in their own words). Document
@@ -65,12 +88,18 @@ export function analyze(
 
   return {
     plan,
+    airline,
     link,
+    deltaLinks: delta?.links ?? [],
     issues,
     counts,
     // An impossible plan (a flight leaving before the previous one lands) still
     // encodes to a valid URL, so plan errors have to block the hand-off too.
     canBuild:
-      link.ok && segments.length > 0 && !plan.issues.some((issue) => issue.level === 'error'),
+      (delta ? delta.ok : link.ok) &&
+      segments.length > 0 &&
+      // Delta gets a plain date in its link, so it must exist.
+      !(delta && issues.some((issue) => issue.code === 'impossible-date')) &&
+      !plan.issues.some((issue) => issue.level === 'error'),
   };
 }
