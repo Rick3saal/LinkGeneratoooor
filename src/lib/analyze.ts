@@ -68,6 +68,9 @@ export function analyze(
     link,
     issues,
     counts,
-    canBuild: link.ok && segments.length > 0,
+    // An impossible plan (a flight leaving before the previous one lands) still
+    // encodes to a valid URL, so plan errors have to block the hand-off too.
+    canBuild:
+      link.ok && segments.length > 0 && !plan.issues.some((issue) => issue.level === 'error'),
   };
 }

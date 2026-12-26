@@ -159,8 +159,12 @@ export function planSlices(segments: Segment[], opts: SliceOptions): SlicePlan {
         segmentId: cur.segment.id,
       });
     } else if (cur.gapMinutes !== null && cur.gapMinutes < 0) {
+      // Errors block the link, so only raise one when the landing time is real:
+      // not a fallback estimate, and read in the arrival airport's own zone.
+      const landingKnown =
+        !prev.arrEstimated && !prev.segment.tzOverride && !!lookup(prev.segment.destination)?.tz;
       issues.push({
-        level: 'error',
+        level: landingKnown ? 'error' : 'warning',
         code: 'overlap',
         message: `${cur.segment.carrier} ${cur.segment.flightNumber} departs before the inbound flight lands.`,
         detail: 'Check the dates and times.',
