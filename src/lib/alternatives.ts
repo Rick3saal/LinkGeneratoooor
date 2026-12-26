@@ -1,4 +1,5 @@
 import { AA_METASEARCH_BASE, handoffFlight } from './aaLink';
+import { DELTA_SEARCH_BASE } from './deltaLink';
 import type { SliceItem } from './slices';
 
 export interface LinkAlternativeDraft {
@@ -34,7 +35,7 @@ function isSaved(value: unknown): value is SavedLinkAlternative {
     typeof v.summary === 'string' &&
     // the panel renders this as a clickable link, so accept nothing but our own
     typeof v.url === 'string' &&
-    v.url.startsWith(AA_METASEARCH_BASE)
+    (v.url.startsWith(AA_METASEARCH_BASE) || v.url.startsWith(DELTA_SEARCH_BASE))
   );
 }
 

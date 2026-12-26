@@ -55,9 +55,21 @@ export const CLASS_TO_CABIN: Record<string, Cabin> = {
   W: 'PREMIUM',
 };
 
-export function cabinForClass(cls: string): Cabin | null {
+/** The same letters mean different cabins on Delta and its partners. */
+const SKYTEAM_CLASSES: Record<string, Partial<Record<Cabin, string>>> = {
+  DL: { FIRST: 'F', BUSINESS: 'JCDIZ', PREMIUM: 'PAG' },
+  AF: { FIRST: 'PF', BUSINESS: 'JCDIZ', PREMIUM: 'WSA' },
+  KL: { BUSINESS: 'JCDIZ', PREMIUM: 'WSA' },
+  VS: { BUSINESS: 'JCDIZ', PREMIUM: 'WSHK' },
+};
+
+export function cabinForClass(cls: string, carrier = ''): Cabin | null {
   if (!cls) return null;
   const key = cls.toUpperCase();
+  const own = SKYTEAM_CLASSES[carrier.toUpperCase()];
+  if (own && /^[A-Z]$/.test(key)) {
+    return CABINS.find((cabin) => own[cabin]?.includes(key)) ?? 'ECONOMY';
+  }
   if (CLASS_TO_CABIN[key]) return CLASS_TO_CABIN[key];
   if (/^[A-Z]$/.test(key)) return 'ECONOMY';
   return null;
@@ -71,7 +83,7 @@ export const CABIN_CLASSES: Record<Cabin, string[]> = {
 };
 
 export const ALL_CLASSES = Array.from(
-  new Set(Object.values(CABIN_CLASSES).flat()),
+  new Set([...Object.values(CABIN_CLASSES).flat(), 'Z']),
 ).sort();
 
 /* Operating-carrier names → codes now live in `carriers.ts`, next to the

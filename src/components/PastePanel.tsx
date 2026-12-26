@@ -11,8 +11,8 @@ interface Props {
   stats: ParseStats | null;
   yearOverride: number | null;
   onYearOverride: (year: number | null) => void;
-  threshold: number;
-  onThreshold: (hours: number) => void;
+  canSplit: boolean;
+  onSplitEveryFlight: () => void;
   resetNotice?: boolean;
   onDismissResetNotice?: () => void;
 }
@@ -31,8 +31,8 @@ export function PastePanel({
   stats,
   yearOverride,
   onYearOverride,
-  threshold,
-  onThreshold,
+  canSplit,
+  onSplitEveryFlight,
   resetNotice,
   onDismissResetNotice,
 }: Props) {
@@ -53,8 +53,7 @@ export function PastePanel({
     <Card className={cn(dragging && 'ring-1 ring-gold-400/50')}>
       <CardHead
         step="01"
-        title="Paste the itinerary"
-        subtitle="Sabre / Amadeus availability, an itinerary dump, or the “additional” block — all three at once is fine."
+        title="Paste your flights"
         right={
           <Button size="sm" variant="ghost" onClick={() => void pasteFromClipboard()}>
             <ClipboardPaste className="h-3.5 w-3.5" />
@@ -84,6 +83,8 @@ export function PastePanel({
           <textarea
             value={text}
             onChange={(event) => onTextChange(event.target.value)}
+            autoFocus
+            aria-label="Flights"
             spellCheck={false}
             placeholder={PLACEHOLDER}
             className={cn(
@@ -92,11 +93,6 @@ export function PastePanel({
               'placeholder:text-faint/50 focus:outline-none',
             )}
           />
-          {!text && (
-            <span className="pointer-events-none absolute right-3 top-2.5 text-[10px] uppercase tracking-wider text-faint/60">
-              drop a file or paste
-            </span>
-          )}
         </div>
 
         {resetNotice && (
@@ -118,8 +114,8 @@ export function PastePanel({
         )}
 
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[10px] uppercase tracking-[0.14em] text-faint">Examples</span>
-          {LIVE_EXAMPLES.map((example, index) => (
+          {!text && <span className="mr-1 text-[10.5px] text-faint">Try an example:</span>}
+          {!text && LIVE_EXAMPLES.map((example, index) => (
             <button
               key={example.label}
               type="button"
@@ -139,49 +135,40 @@ export function PastePanel({
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2">
           <p className="text-[10.5px] text-faint">
-            {stats
-              ? `${stats.segments} segment${stats.segments === 1 ? '' : 's'} · ${
-                  stats.additionalEntries
-                } additional ${stats.additionalEntries === 1 ? 'entry' : 'entries'}${
+            {stats?.segments
+              ? `${stats.segments} flight${stats.segments === 1 ? '' : 's'} read${
                   stats.skipped ? ` · ${stats.skipped} line(s) skipped` : ''
                 }`
-              : 'Waiting for input'}
+              : ''}
           </p>
-          <div className="flex items-center gap-2.5">
-          <label className="flex items-center gap-1.5 text-[10.5px] text-faint">
-            New slice after
-            <select
-              value={threshold}
-              onChange={(event) => onThreshold(Number(event.target.value))}
-              className="h-6 rounded-md border border-line bg-panel-2 px-1 text-[10.5px] text-muted [color-scheme:dark] hover:border-line-2 focus:outline-none"
-              title="A connection longer than this is a stopover and starts a new slice (a new 'direction' in AA's envelope)."
-            >
-              {[4, 6, 12, 24, 48].map((hours) => (
-                <option key={hours} value={hours}>
-                  {hours}h
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-1.5 text-[10.5px] text-faint">
-            Year
-            <select
-              value={yearOverride ?? ''}
-              onChange={(event) =>
-                onYearOverride(event.target.value ? Number(event.target.value) : null)
-              }
-              className="h-6 rounded-md border border-line bg-panel-2 px-1 text-[10.5px] text-muted [color-scheme:dark] hover:border-line-2 focus:outline-none"
-              title="Bare dates like 10NOV get the next occurrence of that day. Pin a year here if you need to."
-            >
-              <option value="">auto</option>
-              {[thisYear, thisYear + 1, thisYear + 2].map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-          </label>
-          </div>
+          <details className="text-[10.5px] text-faint">
+            <summary className="cursor-pointer select-none hover:text-muted">More options</summary>
+            <div className="mt-2 flex flex-wrap items-center gap-2.5">
+              <label className="flex items-center gap-1.5 text-[10.5px] text-faint">
+                Year
+                <select
+                  value={yearOverride ?? ''}
+                  onChange={(event) =>
+                    onYearOverride(event.target.value ? Number(event.target.value) : null)
+                  }
+                  className="h-6 rounded-md border border-line bg-panel-2 px-1 text-[10.5px] text-muted [color-scheme:dark] hover:border-line-2 focus:outline-none"
+                  title="Bare dates like 10NOV get the next occurrence of that day. Pin a year here if you need to."
+                >
+                  <option value="">auto</option>
+                  {[thisYear, thisYear + 1, thisYear + 2].map((year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {canSplit && (
+                <Button size="sm" onClick={onSplitEveryFlight}>
+                  Treat every flight as a separate trip
+                </Button>
+              )}
+            </div>
+          </details>
         </div>
       </div>
     </Card>

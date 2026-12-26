@@ -344,12 +344,3 @@ export function decodeIten(iten: string): DecodedLink {
   const error = fields.length < 21 ? `Expected 21 fields, found ${fields.length}.` : undefined;
   return { iten, fields, docs: ITEN_FIELD_DOCS, slices, segments, error };
 }
-
-export function formatUtc(timestampMs: number | null): string {
-  if (!timestampMs) return '—';
-  const d = new Date(timestampMs);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(
-    d.getUTCHours(),
-  )}:${pad(d.getUTCMinutes())}Z`;
-}
