@@ -119,10 +119,14 @@ describe('components render', () => {
       );
     };
     const mixed = html('ECONOMY');
-    expect(mixed).toContain('Whole trip on one ticket');
+    expect(mixed).toContain('One ticket: often cheaper, no link to send');
     // Its own link opens one cabin, so only the two one-way links can be copied.
-    expect(mixed.match(/Copy link/g)).toHaveLength(2);
-    expect(mixed).toContain('copy the address at the top of the browser');
+    expect(mixed.match(/Copy link<\/button>/g)).toHaveLength(2);
+    // Delta drops a Trip Summary address within minutes, so it must never be offered as the link.
+    expect(mixed).toContain('stops working within about 20 minutes');
+    expect(mixed).not.toContain('That is the link to');
+    expect(mixed.indexOf('Links to send')).toBeLessThan(mixed.indexOf('One ticket: often cheaper'));
+    expect(html('BUSINESS')).not.toContain('Links to send');
     expect(mixed).toContain('Classic');
     expect(mixed).toContain('Open the flight list on delta.com');
     expect(mixed.match(/Open on delta\.com/g)).toHaveLength(2);
@@ -132,8 +136,8 @@ describe('components render', () => {
     expect(otherCity).toContain('Open the trip on delta.com');
     expect(otherCity).toContain('Delta opens every flight in Delta One / Business first');
     expect(otherCity).toContain('Find Flights');
-    expect(otherCity.match(/Copy link/g)).toHaveLength(2);
-    expect(html('BUSINESS')).not.toContain('Whole trip on one ticket');
+    expect(otherCity.match(/Copy link<\/button>/g)).toHaveLength(2);
+    expect(html('BUSINESS')).not.toContain('One ticket: often cheaper, no link to send');
     expect(html('BUSINESS')).toContain('Copy link');
   });
 
