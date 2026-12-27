@@ -246,7 +246,7 @@ export function buildDeltaLinks(
       level: 'warning',
       code: 'delta-split',
       message: 'Different cabins: a Delta link can only open one.',
-      detail: 'The gold button takes you to delta.com to pick each cabin. The separate links open the right cabins, but one-way tickets often cost more than a round trip, and a ticket starting abroad may be priced in local currency.',
+      detail: 'Send the separate links: they open the right cabins. One-way tickets often cost more than a round trip, and one starting abroad may be priced in local currency. For one ticket, pick each cabin on delta.com.',
     });
   }
 

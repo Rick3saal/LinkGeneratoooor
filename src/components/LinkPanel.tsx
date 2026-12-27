@@ -87,11 +87,11 @@ function Counter({
   );
 }
 
-function OpenRow({ url, site, secondary }: { url: string; site: string; secondary?: boolean }) {
+function OpenRow({ url, site }: { url: string; site: string }) {
   return (
     <div className="flex items-center gap-1.5">
       <Button
-        variant={secondary ? 'secondary' : 'primary'}
+        variant="primary"
         className="flex-1"
         onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
       >
@@ -139,14 +139,6 @@ export function LinkPanel({
   const save = () => {
     if (!links.length) return;
     const name = alternativeName.trim() || `Option ${savedAlternatives.length + 1}`;
-    if (whole) {
-      const cabins = whole.directions.map((d) => `${d.route} ${deltaCabinLabel(d.cabin)}`).join(', ');
-      onSaveAlternative({
-        label: `${name} (whole trip, pick ${cabins})`,
-        summary: summarizeAlternative(whole.items),
-        url: whole.url,
-      });
-    }
     links.forEach((link) =>
       onSaveAlternative({
         label: links.length > 1 ? `${name} (${link.route})` : name,
@@ -154,6 +146,14 @@ export function LinkPanel({
         url: link.url,
       }),
     );
+    if (whole) {
+      const cabins = whole.directions.map((d) => `${d.route} ${deltaCabinLabel(d.cabin)}`).join(', ');
+      onSaveAlternative({
+        label: `${name} (one ticket, pick ${cabins})`,
+        summary: summarizeAlternative(whole.items),
+        url: whole.url,
+      });
+    }
     setAlternativeName('');
   };
 
@@ -219,11 +219,47 @@ export function LinkPanel({
           </div>
         ) : (
           <>
+          <div className={cn('space-y-3', whole && 'rounded-lg border border-gold-400/30 bg-gold-400/[0.05] p-2.5')}>
           {whole && (
-            <div className="space-y-2 rounded-lg border border-gold-400/30 bg-gold-400/[0.05] p-2.5">
-              <p className="text-[11.5px] font-medium text-ink">Whole trip on one ticket</p>
+            <div className="space-y-1">
+              <p className="text-[11.5px] font-medium text-ink">Links to send: one ticket per direction</p>
+              <p className="text-[11px] leading-relaxed text-muted">
+                Each opens in the right cabin. Send {links.length === 2 ? 'both' : `all ${links.length}`}, using Copy link here and not the address on
+                Delta’s page.
+              </p>
+            </div>
+          )}
+          {links.map((link) => (
+            <div key={link.url} className="space-y-2">
+              {links.length > 1 && <p className="px-0.5 text-[11.5px] font-medium text-ink">{link.route}</p>}
+              {link.delta && (
+                <label className="flex items-center justify-between gap-2 px-0.5 text-[11.5px] text-muted">
+                  Opens in
+                  <select
+                    aria-label={`Delta cabin ${link.route}`}
+                    value={link.delta.cabin}
+                    onChange={(event) => onDeltaCabin(link.delta!.slices, event.target.value as DeltaCabin)}
+                    className="h-7 rounded-md border border-line bg-panel-3 px-1.5 text-[11.5px] text-ink [color-scheme:dark]"
+                  >
+                    {DELTA_CABINS.map(({ code, label }) => (
+                      <option key={code} value={code}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <OpenRow url={link.url} site={site} />
+            </div>
+          ))}
+          </div>
+          {whole && (
+            <div className="space-y-2 rounded-lg border border-line bg-panel-2/50 p-2.5">
+              <p className="text-[11.5px] font-medium text-ink">One ticket: often cheaper, no link to send</p>
+              <p className="text-[11px] leading-relaxed text-muted">
+                Delta has no lasting link for different cabins, so pick them yourself and book right away.
+              </p>
               <Button
-                variant="primary"
                 className="w-full"
                 onClick={() => window.open(whole.url, '_blank', 'noopener,noreferrer')}
               >
@@ -251,37 +287,12 @@ export function LinkPanel({
                   </li>
                 ))}
                 <li>
-                  Check the cabins and price, then{' '}
-                  <span className="text-ink">copy the address at the top of the browser</span>. That is the link to
-                  send. Send it soon, Delta may not keep it for long.
+                  Check the cabins and price, then book. <span className="text-ink">Don’t send that page’s address</span>:
+                  it stops working within about 20 minutes. A screenshot is fine.
                 </li>
               </ol>
             </div>
           )}
-          {whole && <p className="px-0.5 text-[11px] text-faint">Or one ticket per direction:</p>}
-          {links.map((link) => (
-            <div key={link.url} className="space-y-2">
-              {links.length > 1 && <p className="px-0.5 text-[11.5px] font-medium text-ink">{link.route}</p>}
-              {link.delta && (
-                <label className="flex items-center justify-between gap-2 px-0.5 text-[11.5px] text-muted">
-                  Opens in
-                  <select
-                    aria-label={`Delta cabin ${link.route}`}
-                    value={link.delta.cabin}
-                    onChange={(event) => onDeltaCabin(link.delta!.slices, event.target.value as DeltaCabin)}
-                    className="h-7 rounded-md border border-line bg-panel-3 px-1.5 text-[11.5px] text-ink [color-scheme:dark]"
-                  >
-                    {DELTA_CABINS.map(({ code, label }) => (
-                      <option key={code} value={code}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <OpenRow url={link.url} site={site} secondary={Boolean(whole)} />
-            </div>
-          ))}
           </>
         )}
 
