@@ -122,11 +122,10 @@ describe('components render', () => {
     expect(mixed).toContain('Whole trip on one ticket');
     // Its own link opens one cabin, so only the two one-way links can be copied.
     expect(mixed.match(/Copy link/g)).toHaveLength(2);
-    expect(mixed).toContain('Copy the address at the top of the browser');
+    expect(mixed).toContain('copy the address at the top of the browser');
     expect(mixed).toContain('Classic');
-    expect(mixed).toContain('Modify');
-    expect(mixed).toContain('Find Flights');
-    expect(mixed.match(/Open on delta\.com/g)).toHaveLength(3);
+    expect(mixed).toContain('Open the flight list on delta.com');
+    expect(mixed.match(/Open on delta\.com/g)).toHaveLength(2);
     expect(html('BUSINESS')).not.toContain('Whole trip on one ticket');
     expect(html('BUSINESS')).toContain('Copy link');
   });
