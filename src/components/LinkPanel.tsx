@@ -87,17 +87,7 @@ function Counter({
   );
 }
 
-function OpenRow({
-  url,
-  site,
-  secondary,
-  copy = true,
-}: {
-  url: string;
-  site: string;
-  secondary?: boolean;
-  copy?: boolean;
-}) {
+function OpenRow({ url, site, secondary }: { url: string; site: string; secondary?: boolean }) {
   return (
     <div className="flex items-center gap-1.5">
       <Button
@@ -107,7 +97,7 @@ function OpenRow({
       >
         <ExternalLink className="h-3.5 w-3.5" /> Open on {site}
       </Button>
-      {copy && <CopyButton value={url} className="shrink-0" />}
+      <CopyButton value={url} className="shrink-0" />
     </div>
   );
 }
@@ -232,31 +222,26 @@ export function LinkPanel({
           {whole && (
             <div className="space-y-2 rounded-lg border border-gold-400/30 bg-gold-400/[0.05] p-2.5">
               <p className="text-[11.5px] font-medium text-ink">Whole trip on one ticket</p>
-              <OpenRow url={whole.url} site={site} copy={false} />
-              <p className="text-[11px] text-muted">
-                Delta opens it in {deltaCabinLabel(whole.cabin)} for every flight. To get your cabins:
-              </p>
+              <Button
+                variant="primary"
+                className="w-full"
+                onClick={() => window.open(whole.url, '_blank', 'noopener,noreferrer')}
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Open the flight list on {site}
+              </Button>
               <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-muted">
-                <li>Press Continue on the “Fare Change” notice.</li>
-                <li>
-                  At the top, press <span className="text-ink">Modify</span>, then{' '}
-                  <span className="text-ink">Find Flights</span>. Not Change Flight, which never loads.
-                </li>
-                {whole.directions.map((direction) => (
+                {whole.directions.map((direction, index) => (
                   <li key={`${direction.route} ${direction.flights}`}>
-                    For <span className="text-ink">{direction.route}</span>, pick{' '}
-                    <span className="text-ink">{direction.flights}</span> in{' '}
-                    <span className="text-ink">{deltaCabinLabel(direction.cabin)}</span>.
+                    <span className="text-ink">{direction.route}</span>: find{' '}
+                    <span className="text-ink">{direction.flights}</span> and click its{' '}
+                    <span className="text-ink">{deltaCabinLabel(direction.cabin)}</span> price.
+                    {index === 0 && ' Then press Select under Classic, not Basic. On Air France flights, pick the one without “Refundable”.'}
                   </li>
                 ))}
                 <li>
-                  If Delta asks for an experience, pick <span className="text-ink">Classic</span>, not Basic. On Air
-                  France flights, pick the one without “Refundable”.
-                </li>
-                <li>Check every cabin and the price on Trip Summary.</li>
-                <li>
-                  <span className="text-ink">Copy the address at the top of the browser.</span> That is the link to
-                  send: it opens these cabins. Send it soon, Delta may not keep it for long.
+                  Check the cabins and price, then{' '}
+                  <span className="text-ink">copy the address at the top of the browser</span>. That is the link to
+                  send. Send it soon, Delta may not keep it for long.
                 </li>
               </ol>
             </div>

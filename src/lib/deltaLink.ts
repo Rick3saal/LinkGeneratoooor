@@ -87,20 +87,22 @@ export interface DeltaDirection {
 }
 
 /**
- * Every direction in one link, opened in the highest cabin of the trip.
+ * A round trip with a different cabin each way, opened on Delta's flight list.
  *
- * Checked on 27 Dec 2026: Change Flight never loads on a trip opened from a link
- * (Delta's page fails because the link stores no search). Modify → Find Flights
- * runs a real search, and there each direction can have its own cabin.
+ * Checked on 27 Dec 2026: no hand-off link can carry two cabins, but a search
+ * link opens the list, where each direction's cabin is one click. Only for round
+ * trips: with several cities Delta kept just the last flight.
  */
-export interface DeltaWholeTrip extends DeltaLink {
+export interface DeltaWholeTrip {
+  url: string;
+  items: SliceItem[];
   directions: DeltaDirection[];
 }
 
 export interface DeltaResult {
   ok: boolean;
   links: DeltaLink[];
-  /** Only when the cabins differ, next to one link per direction. */
+  /** Only for a round trip whose cabins differ, next to one link per direction. */
   wholeTrip?: DeltaWholeTrip;
   issues: Issue[];
 }
@@ -154,6 +156,21 @@ function buildUrl(slices: SliceItem[][], cabin: DeltaCabin, travellers: number):
     params
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v).replaceAll('%3A', ':')}`)
       .join('&')
+  );
+}
+
+/** Delta's flight list for a round trip, with nothing chosen yet. */
+function buildSearchUrl([out, back]: SliceItem[][], travellers: number): string {
+  const date = (slice: SliceItem[]) => {
+    const [year, month, day] = slice[0].segment.depDate.split('-');
+    return `${month}/${day}/${year}`;
+  };
+  return (
+    `${DELTA_SEARCH_BASE}action=findFlights&tripType=ROUND_TRIP&priceSchedule=PRICE` +
+    `&originCity=${encodeURIComponent(out[0].segment.origin)}` +
+    `&destinationCity=${encodeURIComponent(out[out.length - 1].segment.destination)}` +
+    `&departureDate=${date(out)}&departureTime=AT&returnDate=${date(back)}&returnTime=AT` +
+    `&paxCount=${travellers}&searchByCabin=true&cabinFareClass=BE&deltaOnlySearch=false&awardTravel=false`
   );
 }
 
@@ -218,12 +235,14 @@ export function buildDeltaLinks(
     return cabin;
   });
   const uniform = new Set(cabins).size === 1;
+  const roundTrip = tripType(slices) === 'roundTrip';
   if (!uniform) {
     issues.push({
       level: 'warning',
       code: 'delta-split',
       message: 'Different cabins: a Delta link can only open one.',
-      detail: 'The whole-trip link needs the cabins picked on delta.com. The separate links open the right cabins, but one-way tickets often cost more than a round trip, and a ticket starting abroad may be priced in local currency.',
+      detail: (roundTrip ? 'The gold button opens the flight list, where you pick each cabin. ' : '') +
+        'The separate links open the right cabins, but one-way tickets often cost more than a round trip, and a ticket starting abroad may be priced in local currency.',
     });
   }
 
@@ -277,17 +296,19 @@ export function buildDeltaLinks(
   const links = groups.map((group) => linkFor(group, cabins[group[0]]));
   if (uniform) return { ok, links, issues };
 
-  const top = cabins.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
-  const wholeTrip: DeltaWholeTrip = {
-    ...linkFor(slices.map((_, i) => i), top),
-    directions: links.map(({ route, cabin, items: own }) => ({
-      route,
-      cabin,
-      flights: own
-        .map(({ segment }) => handoffFlight(segment))
-        .map((f) => `${f.carrier} ${Number(f.flightNumber)}`)
-        .join(', '),
-    })),
-  };
+  const wholeTrip: DeltaWholeTrip | undefined = roundTrip
+    ? {
+        url: buildSearchUrl(slices, travellers),
+        items,
+        directions: links.map(({ route, cabin, items: own }) => ({
+          route,
+          cabin,
+          flights: own
+            .map(({ segment }) => handoffFlight(segment))
+            .map((f) => `${f.carrier} ${Number(f.flightNumber)}`)
+            .join(', '),
+        })),
+      }
+    : undefined;
   return { ok, links, wholeTrip, issues };
 }

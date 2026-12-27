@@ -104,33 +104,41 @@ describe('Delta cabins', () => {
     expect(same.deltaLinks[0].url).toContain('tripType=roundTrip');
   });
 
-  it('also gives the whole trip in one link, naming what to pick for each direction', () => {
-    // A BB1 link for this trip opened Delta One both ways on 26 Dec 2026 (times here are examples).
-    const trip = (out: string, back: string) =>
-      delta(
-        `1 DL 1112 Z 01FEB MIA BOS 1200P 315P CABIN-${out}\n2 DL 112 Z 01FEB BOS FCO 530P 750A CABIN-${out}\n` +
-          `3 DL 215 Y 20FEB FCO ATL 1010A 330P CABIN-${back}\n4 DL 1588 Y 20FEB ATL MIA 530P 725P CABIN-${back}`,
-      );
+  it('opens the flight list for a round trip with different cabins', () => {
+    const trip = (out: string, back: string, extra = {}) =>
+      delta(`1 DL 182 Z 05APR JFK FCO 400P 635A CABIN-${out}\n2 DL 183 Y 19APR FCO JFK 845A 1230P CABIN-${back}`, extra);
     const mixed = trip('BUSINESS', 'ECONOMY');
     expect(mixed.deltaLinks).toHaveLength(2);
-    expect(mixed.deltaWholeTrip).toMatchObject({
-      cabin: 'BB1',
-      route: 'MIA → FCO → MIA',
-      directions: [
-        { route: 'MIA → FCO', flights: 'DL 1112, DL 112', cabin: 'BB1' },
-        { route: 'FCO → MIA', flights: 'DL 215, DL 1588', cabin: 'MAIN' },
-      ],
-    });
-    const url = mixed.deltaWholeTrip!.url;
-    expect(url).toContain('cabin=BB1&');
-    expect(url).toContain('tripType=roundTrip');
-    expect(url).toContain('numOfSegments=4');
-    // Economy out, business back: still opens in the higher cabin.
-    const reversed = trip('ECONOMY', 'BUSINESS').deltaWholeTrip!;
-    expect(reversed.cabin).toBe('BB1');
-    expect(reversed.directions.map((d) => d.cabin)).toEqual(['MAIN', 'BB1']);
-    // Nothing extra when one link already does the job.
+    // This exact link gave Delta One out and Main back on delta.com on 27 Dec 2026.
+    expect(mixed.deltaWholeTrip?.url).toBe(
+      link(
+        'action=findFlights&tripType=ROUND_TRIP&priceSchedule=PRICE&originCity=JFK&destinationCity=FCO&departureDate=04/05/2027&departureTime=AT&returnDate=04/19/2027&returnTime=AT&paxCount=1&searchByCabin=true&cabinFareClass=BE&deltaOnlySearch=false&awardTravel=false',
+      ),
+    );
+    expect(mixed.deltaWholeTrip?.directions).toEqual([
+      { route: 'JFK → FCO', flights: 'DL 182', cabin: 'BB1' },
+      { route: 'FCO → JFK', flights: 'DL 183', cabin: 'MAIN' },
+    ]);
+    expect(trip('BUSINESS', 'ECONOMY', { pax: { adults: 2 } }).deltaWholeTrip?.url).toContain('paxCount=2');
+    // One link already does the job.
     expect(trip('BUSINESS', 'BUSINESS').deltaWholeTrip).toBeUndefined();
+  });
+
+  it('searches the ends of the trip, not the connections', () => {
+    const url = delta(
+      '1 DL 8706 Z 26MAY MIA CDG 1050P 150P CABIN-BUSINESS\n2 DL 8280 Z 27MAY CDG ATH 645P 1100P CABIN-BUSINESS\n' +
+        '3 DL 8628 Y 06JUN ATH CDG 630A 910A CABIN-ECONOMY\n4 DL 8699 Y 06JUN CDG MIA 120P 515P CABIN-ECONOMY',
+    ).deltaWholeTrip!.url;
+    expect(url).toContain('originCity=MIA&destinationCity=ATH&departureDate=05/26/2027');
+    expect(url).toContain('returnDate=06/06/2027');
+  });
+
+  it('offers only separate links when the return starts in another city', () => {
+    const analysis = delta(
+      '1 DL 182 Z 05APR JFK FCO 400P 635A CABIN-BUSINESS\n2 DL 219 Y 19APR CDG JFK 930A 1148A CABIN-ECONOMY',
+    );
+    expect(analysis.deltaLinks).toHaveLength(2);
+    expect(analysis.deltaWholeTrip).toBeUndefined();
   });
 
   it('warns when a connection mixes cabins, but not for First into Delta One', () => {
