@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Analysis } from '../lib/analyze';
 import { summarizeAlternative, type LinkAlternativeDraft, type SavedLinkAlternative } from '../lib/alternatives';
 import { cn } from '../lib/cn';
-import { DELTA_CABINS, type Airline, type DeltaCabin } from '../lib/deltaLink';
+import { DELTA_CABINS, deltaCabinLabel, type Airline, type DeltaCabin } from '../lib/deltaLink';
 import type { SliceItem } from '../lib/slices';
 import type { BuildOptions, PassengerCounts } from '../lib/types';
 import { Button, Card, CardHead, CopyButton, IconButton } from './ui';
@@ -87,6 +87,21 @@ function Counter({
   );
 }
 
+function OpenRow({ url, site, secondary }: { url: string; site: string; secondary?: boolean }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <Button
+        variant={secondary ? 'secondary' : 'primary'}
+        className="flex-1"
+        onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+      >
+        <ExternalLink className="h-3.5 w-3.5" /> Open on {site}
+      </Button>
+      <CopyButton value={url} className="shrink-0" />
+    </div>
+  );
+}
+
 export function LinkPanel({
   analysis,
   options,
@@ -119,9 +134,19 @@ export function LinkPanel({
         : [{ url: analysis.link.url, route: '', items: plan.items }];
   }
 
+  const whole = canBuild ? analysis.deltaWholeTrip : undefined;
+
   const save = () => {
     if (!links.length) return;
     const name = alternativeName.trim() || `Option ${savedAlternatives.length + 1}`;
+    if (whole) {
+      const changes = whole.changes.map((c) => `${c.route} to ${deltaCabinLabel(c.cabin)}`).join(', ');
+      onSaveAlternative({
+        label: `${name} (whole trip, change ${changes})`,
+        summary: summarizeAlternative(whole.items),
+        url: whole.url,
+      });
+    }
     links.forEach((link) =>
       onSaveAlternative({
         label: links.length > 1 ? `${name} (${link.route})` : name,
@@ -193,7 +218,29 @@ export function LinkPanel({
             </p>
           </div>
         ) : (
-          links.map((link) => (
+          <>
+          {whole && (
+            <div className="space-y-2 rounded-lg border border-gold-400/30 bg-gold-400/[0.05] p-2.5">
+              <p className="text-[11.5px] font-medium text-ink">Whole trip in one link</p>
+              <OpenRow url={whole.url} site={site} />
+              <p className="text-[11px] text-muted">
+                It opens in {deltaCabinLabel(whole.cabin)} for every flight. On delta.com:
+              </p>
+              <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-muted">
+                <li>Press Continue on the “Fare Change” notice.</li>
+                {whole.changes.map((change) => (
+                  <li key={`${change.route} ${change.flights}`}>
+                    Next to <span className="text-ink">{change.route}</span>, press Change Flight and pick{' '}
+                    <span className="text-ink">{change.flights}</span> in{' '}
+                    <span className="text-ink">{deltaCabinLabel(change.cabin)}</span>.
+                  </li>
+                ))}
+                <li>Check every cabin and the price before you quote it.</li>
+              </ol>
+            </div>
+          )}
+          {whole && <p className="px-0.5 text-[11px] text-faint">Or one ticket per direction:</p>}
+          {links.map((link) => (
             <div key={link.url} className="space-y-2">
               {links.length > 1 && <p className="px-0.5 text-[11.5px] font-medium text-ink">{link.route}</p>}
               {link.delta && (
@@ -213,18 +260,10 @@ export function LinkPanel({
                   </select>
                 </label>
               )}
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="primary"
-                  className="flex-1"
-                  onClick={() => window.open(link.url, '_blank', 'noopener,noreferrer')}
-                >
-                  <ExternalLink className="h-3.5 w-3.5" /> Open on {site}
-                </Button>
-                <CopyButton value={link.url} className="shrink-0" />
-              </div>
+              <OpenRow url={link.url} site={site} secondary={Boolean(whole)} />
             </div>
-          ))
+          ))}
+          </>
         )}
 
         {canBuild && (

@@ -78,9 +78,24 @@ export interface DeltaLink {
   items: SliceItem[];
 }
 
+/** A direction whose cabin has to be changed by hand on delta.com. */
+export interface DeltaCabinChange {
+  route: string;
+  /** "DL 215, DL 1588" */
+  flights: string;
+  cabin: DeltaCabin;
+}
+
+/** Every direction in one link, opened in the highest cabin of the trip. */
+export interface DeltaWholeTrip extends DeltaLink {
+  changes: DeltaCabinChange[];
+}
+
 export interface DeltaResult {
   ok: boolean;
   links: DeltaLink[];
+  /** Only when the cabins differ, next to one link per direction. */
+  wholeTrip?: DeltaWholeTrip;
   issues: Issue[];
 }
 
@@ -201,8 +216,8 @@ export function buildDeltaLinks(
     issues.push({
       level: 'warning',
       code: 'delta-split',
-      message: 'Different cabins, so there is one Delta link per direction.',
-      detail: 'Delta cannot open mixed cabins from one link. One-way tickets often cost more than a round trip, and a ticket starting abroad may be priced in local currency.',
+      message: 'Different cabins: a Delta link can only open one.',
+      detail: 'The whole-trip link needs the cabin changed on delta.com. The separate links open the right cabins, but one-way tickets often cost more than a round trip, and a ticket starting abroad may be priced in local currency.',
     });
   }
 
@@ -239,19 +254,36 @@ export function buildDeltaLinks(
   if (!ok) return { ok, links: [], issues };
 
   const groups = uniform ? [slices.map((_, i) => i)] : slices.map((_, i) => [i]);
-  const links = groups.map((group): DeltaLink => {
+  const linkFor = (group: number[], cabin: DeltaCabin): DeltaLink => {
     const own = group.map((i) => slices[i]);
     const stops = own.flatMap((slice) => [
       slice[0].segment.origin,
       slice[slice.length - 1].segment.destination,
     ]);
     return {
-      url: buildUrl(own, cabins[group[0]], travellers),
-      cabin: cabins[group[0]],
+      url: buildUrl(own, cabin, travellers),
+      cabin,
       slices: group,
       route: stops.filter((code, i) => code !== stops[i - 1]).join(' → '),
       items: own.flat(),
     };
-  });
-  return { ok, links, issues };
+  };
+  const links = groups.map((group) => linkFor(group, cabins[group[0]]));
+  if (uniform) return { ok, links, issues };
+
+  const top = cabins.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
+  const wholeTrip: DeltaWholeTrip = {
+    ...linkFor(slices.map((_, i) => i), top),
+    changes: links
+      .filter((link) => link.cabin !== top)
+      .map(({ route, cabin, items: own }) => ({
+        route,
+        cabin,
+        flights: own
+          .map(({ segment }) => handoffFlight(segment))
+          .map((f) => `${f.carrier} ${Number(f.flightNumber)}`)
+          .join(', '),
+      })),
+  };
+  return { ok, links, wholeTrip, issues };
 }

@@ -6,6 +6,7 @@ import {
   type Airline,
   type DeltaCabinChoice,
   type DeltaLink,
+  type DeltaWholeTrip,
 } from './deltaLink';
 import { planSlices, type SlicePlan } from './slices';
 import type { AirportLookup, BuildOptions, Issue, IssueLevel, Segment } from './types';
@@ -28,6 +29,8 @@ export interface Analysis {
   link: BuiltLink;
   /** Delta hand-offs: one, or one per direction when the cabins differ. */
   deltaLinks: DeltaLink[];
+  /** The same trip as one link, when the cabins differ. */
+  deltaWholeTrip?: DeltaWholeTrip;
   issues: Issue[];
   counts: Record<IssueLevel, number>;
   canBuild: boolean;
@@ -91,6 +94,7 @@ export function analyze(
     airline,
     link,
     deltaLinks: delta?.links ?? [],
+    deltaWholeTrip: delta?.wholeTrip,
     issues,
     counts,
     // An impossible plan (a flight leaving before the previous one lands) still
