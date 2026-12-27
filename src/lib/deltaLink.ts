@@ -78,17 +78,23 @@ export interface DeltaLink {
   items: SliceItem[];
 }
 
-/** A direction whose cabin has to be changed by hand on delta.com. */
-export interface DeltaCabinChange {
+/** What to pick for one direction on delta.com. */
+export interface DeltaDirection {
   route: string;
   /** "DL 215, DL 1588" */
   flights: string;
   cabin: DeltaCabin;
 }
 
-/** Every direction in one link, opened in the highest cabin of the trip. */
+/**
+ * Every direction in one link, opened in the highest cabin of the trip.
+ *
+ * Checked on 27 Dec 2026: Change Flight never loads on a trip opened from a link
+ * (Delta's page fails because the link stores no search). Modify → Find Flights
+ * runs a real search, and there each direction can have its own cabin.
+ */
 export interface DeltaWholeTrip extends DeltaLink {
-  changes: DeltaCabinChange[];
+  directions: DeltaDirection[];
 }
 
 export interface DeltaResult {
@@ -217,7 +223,7 @@ export function buildDeltaLinks(
       level: 'warning',
       code: 'delta-split',
       message: 'Different cabins: a Delta link can only open one.',
-      detail: 'The whole-trip link needs the cabin changed on delta.com. The separate links open the right cabins, but one-way tickets often cost more than a round trip, and a ticket starting abroad may be priced in local currency.',
+      detail: 'The whole-trip link needs the cabins picked on delta.com. The separate links open the right cabins, but one-way tickets often cost more than a round trip, and a ticket starting abroad may be priced in local currency.',
     });
   }
 
@@ -274,16 +280,14 @@ export function buildDeltaLinks(
   const top = cabins.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
   const wholeTrip: DeltaWholeTrip = {
     ...linkFor(slices.map((_, i) => i), top),
-    changes: links
-      .filter((link) => link.cabin !== top)
-      .map(({ route, cabin, items: own }) => ({
-        route,
-        cabin,
-        flights: own
-          .map(({ segment }) => handoffFlight(segment))
-          .map((f) => `${f.carrier} ${Number(f.flightNumber)}`)
-          .join(', '),
-      })),
+    directions: links.map(({ route, cabin, items: own }) => ({
+      route,
+      cabin,
+      flights: own
+        .map(({ segment }) => handoffFlight(segment))
+        .map((f) => `${f.carrier} ${Number(f.flightNumber)}`)
+        .join(', '),
+    })),
   };
   return { ok, links, wholeTrip, issues };
 }

@@ -104,7 +104,7 @@ describe('Delta cabins', () => {
     expect(same.deltaLinks[0].url).toContain('tripType=roundTrip');
   });
 
-  it('also gives the whole trip in one link, naming the direction to change', () => {
+  it('also gives the whole trip in one link, naming what to pick for each direction', () => {
     // A BB1 link for this trip opened Delta One both ways on 26 Dec 2026 (times here are examples).
     const trip = (out: string, back: string) =>
       delta(
@@ -116,7 +116,10 @@ describe('Delta cabins', () => {
     expect(mixed.deltaWholeTrip).toMatchObject({
       cabin: 'BB1',
       route: 'MIA → FCO → MIA',
-      changes: [{ route: 'FCO → MIA', flights: 'DL 215, DL 1588', cabin: 'MAIN' }],
+      directions: [
+        { route: 'MIA → FCO', flights: 'DL 1112, DL 112', cabin: 'BB1' },
+        { route: 'FCO → MIA', flights: 'DL 215, DL 1588', cabin: 'MAIN' },
+      ],
     });
     const url = mixed.deltaWholeTrip!.url;
     expect(url).toContain('cabin=BB1&');
@@ -125,7 +128,7 @@ describe('Delta cabins', () => {
     // Economy out, business back: still opens in the higher cabin.
     const reversed = trip('ECONOMY', 'BUSINESS').deltaWholeTrip!;
     expect(reversed.cabin).toBe('BB1');
-    expect(reversed.changes.map((c) => c.route)).toEqual(['MIA → FCO']);
+    expect(reversed.directions.map((d) => d.cabin)).toEqual(['MAIN', 'BB1']);
     // Nothing extra when one link already does the job.
     expect(trip('BUSINESS', 'BUSINESS').deltaWholeTrip).toBeUndefined();
   });
