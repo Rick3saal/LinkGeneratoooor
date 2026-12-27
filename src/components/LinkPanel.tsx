@@ -87,7 +87,17 @@ function Counter({
   );
 }
 
-function OpenRow({ url, site, secondary }: { url: string; site: string; secondary?: boolean }) {
+function OpenRow({
+  url,
+  site,
+  secondary,
+  copy = true,
+}: {
+  url: string;
+  site: string;
+  secondary?: boolean;
+  copy?: boolean;
+}) {
   return (
     <div className="flex items-center gap-1.5">
       <Button
@@ -97,7 +107,7 @@ function OpenRow({ url, site, secondary }: { url: string; site: string; secondar
       >
         <ExternalLink className="h-3.5 w-3.5" /> Open on {site}
       </Button>
-      <CopyButton value={url} className="shrink-0" />
+      {copy && <CopyButton value={url} className="shrink-0" />}
     </div>
   );
 }
@@ -221,8 +231,8 @@ export function LinkPanel({
           <>
           {whole && (
             <div className="space-y-2 rounded-lg border border-gold-400/30 bg-gold-400/[0.05] p-2.5">
-              <p className="text-[11.5px] font-medium text-ink">Whole trip in one link</p>
-              <OpenRow url={whole.url} site={site} />
+              <p className="text-[11.5px] font-medium text-ink">Whole trip on one ticket</p>
+              <OpenRow url={whole.url} site={site} copy={false} />
               <p className="text-[11px] text-muted">
                 Delta opens it in {deltaCabinLabel(whole.cabin)} for every flight. To get your cabins:
               </p>
@@ -239,7 +249,15 @@ export function LinkPanel({
                     <span className="text-ink">{deltaCabinLabel(direction.cabin)}</span>.
                   </li>
                 ))}
-                <li>Check every cabin and the price on Trip Summary before you quote it.</li>
+                <li>
+                  If Delta asks for an experience, pick <span className="text-ink">Classic</span>, not Basic. On Air
+                  France flights, pick the one without “Refundable”.
+                </li>
+                <li>Check every cabin and the price on Trip Summary.</li>
+                <li>
+                  <span className="text-ink">Copy the address at the top of the browser.</span> That is the link to
+                  send: it opens these cabins. Send it soon, Delta may not keep it for long.
+                </li>
               </ol>
             </div>
           )}
