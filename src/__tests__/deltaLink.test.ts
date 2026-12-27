@@ -133,12 +133,27 @@ describe('Delta cabins', () => {
     expect(url).toContain('returnDate=06/06/2027');
   });
 
-  it('offers only separate links when the return starts in another city', () => {
-    const analysis = delta(
-      '1 DL 182 Z 05APR JFK FCO 400P 635A CABIN-BUSINESS\n2 DL 219 Y 19APR CDG JFK 930A 1148A CABIN-ECONOMY',
-    );
-    expect(analysis.deltaLinks).toHaveLength(2);
-    expect(analysis.deltaWholeTrip).toBeUndefined();
+  it('opens the trip in the highest cabin when the return starts in another city', () => {
+    const out = '1 DL 182 Z 05APR JFK FCO 400P 635A CABIN-BUSINESS\n';
+    const mixed = delta(`${out}2 DL 219 V 19APR CDG JFK 930A 1148A CABIN-ECONOMY`);
+    expect(mixed.deltaLinks).toHaveLength(2);
+    expect(mixed.deltaWholeTrip).toMatchObject({
+      opens: 'trip',
+      cabin: 'BB1',
+      directions: [
+        { route: 'JFK → FCO', flights: 'DL 182', cabin: 'BB1' },
+        { route: 'CDG → JFK', flights: 'DL 219', cabin: 'MAIN' },
+      ],
+    });
+    // Modify → Find Flights on this trip gave Delta One out and Main back on 27 Dec 2026.
+    const url = decodeURIComponent(mixed.deltaWholeTrip!.url);
+    expect(url).toContain('cabin=BB1&paxCount=1&price=0.00&tripType=multiCity');
+    expect(url).toContain('itinSegment[0]=0:Z:JFK:FCO:DL:182:APR:05:2027:04P');
+    expect(url).toContain('itinSegment[1]=1:V:CDG:JFK:DL:219:APR:19:2027:09A');
+    // Same cabin throughout: one direct link, nothing to pick.
+    const same = delta(`${out}2 DL 219 Z 19APR CDG JFK 930A 1148A CABIN-BUSINESS`);
+    expect(same.deltaLinks).toHaveLength(1);
+    expect(same.deltaWholeTrip).toBeUndefined();
   });
 
   it('warns when a connection mixes cabins, but not for First into Delta One', () => {

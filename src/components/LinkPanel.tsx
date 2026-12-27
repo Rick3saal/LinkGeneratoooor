@@ -227,9 +227,21 @@ export function LinkPanel({
                 className="w-full"
                 onClick={() => window.open(whole.url, '_blank', 'noopener,noreferrer')}
               >
-                <ExternalLink className="h-3.5 w-3.5" /> Open the flight list on {site}
+                <ExternalLink className="h-3.5 w-3.5" /> {whole.opens === 'list' ? 'Open the flight list' : 'Open the trip'} on {site}
               </Button>
+              {whole.opens === 'trip' && (
+                <p className="text-[11px] leading-relaxed text-muted">
+                  Delta opens every flight in {deltaCabinLabel(whole.cabin)} first. To get your cabins:
+                </p>
+              )}
               <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-muted">
+                {whole.opens === 'trip' && (
+                  <li>
+                    Press Continue on the “Fare Change” notice. At the top, press{' '}
+                    <span className="text-ink">Modify</span>, then <span className="text-ink">Find Flights</span>.
+                    The cities and dates are already filled in.
+                  </li>
+                )}
                 {whole.directions.map((direction, index) => (
                   <li key={`${direction.route} ${direction.flights}`}>
                     <span className="text-ink">{direction.route}</span>: find{' '}
