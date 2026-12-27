@@ -97,6 +97,34 @@ describe('components render', () => {
     expect(html).toContain('Open on aa.com');
   });
 
+  it('shows the whole-trip link with its steps only when Delta cabins differ', () => {
+    const noop = () => undefined;
+    const html = (back: string) => {
+      const parsed = parseItinerary(
+        `1 DL 3 Z 01DEC JFK LHR 1120P 1030A CABIN-BUSINESS\n2 DL 2 Y 08DEC LHR JFK 1010A 224P CABIN-${back}`,
+        { now: NOW },
+      );
+      const analysis = analyze(parsed.segments, options, { lookup, thresholdHours: 24, now: NOW, airline: 'DL' });
+      return renderToStaticMarkup(
+        <LinkPanel
+          analysis={analysis}
+          options={options}
+          onOptionsChange={noop}
+          onAirlineChange={noop}
+          onDeltaCabin={noop}
+          savedAlternatives={[]}
+          onSaveAlternative={noop}
+          onRemoveAlternative={noop}
+        />,
+      );
+    };
+    const mixed = html('ECONOMY');
+    expect(mixed).toContain('Whole trip in one link');
+    expect(mixed).toContain('press Change Flight');
+    expect(mixed.match(/Open on delta\.com/g)).toHaveLength(3);
+    expect(html('BUSINESS')).not.toContain('Whole trip in one link');
+  });
+
   it('renders the codeshare badge and the operating-flight switch', () => {
     const parsed = parseItinerary(
       `1 EI 8812 19JAN JFK LHR 610P 615A¥1 351 7.05 0 N  CABIN-BUSINESS\n*JFK-LHR OPERATED BY /BA CABIN-BUSINESS`,
