@@ -120,7 +120,8 @@ describe('components render', () => {
     };
     const mixed = html('ECONOMY');
     expect(mixed).toContain('Whole trip in one link');
-    expect(mixed).toContain('press Change Flight');
+    expect(mixed).toContain('Modify');
+    expect(mixed).toContain('Find Flights');
     expect(mixed.match(/Open on delta\.com/g)).toHaveLength(3);
     expect(html('BUSINESS')).not.toContain('Whole trip in one link');
   });

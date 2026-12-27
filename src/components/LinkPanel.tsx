@@ -140,9 +140,9 @@ export function LinkPanel({
     if (!links.length) return;
     const name = alternativeName.trim() || `Option ${savedAlternatives.length + 1}`;
     if (whole) {
-      const changes = whole.changes.map((c) => `${c.route} to ${deltaCabinLabel(c.cabin)}`).join(', ');
+      const cabins = whole.directions.map((d) => `${d.route} ${deltaCabinLabel(d.cabin)}`).join(', ');
       onSaveAlternative({
-        label: `${name} (whole trip, change ${changes})`,
+        label: `${name} (whole trip, pick ${cabins})`,
         summary: summarizeAlternative(whole.items),
         url: whole.url,
       });
@@ -224,18 +224,22 @@ export function LinkPanel({
               <p className="text-[11.5px] font-medium text-ink">Whole trip in one link</p>
               <OpenRow url={whole.url} site={site} />
               <p className="text-[11px] text-muted">
-                It opens in {deltaCabinLabel(whole.cabin)} for every flight. On delta.com:
+                Delta opens it in {deltaCabinLabel(whole.cabin)} for every flight. To get your cabins:
               </p>
               <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-muted">
                 <li>Press Continue on the “Fare Change” notice.</li>
-                {whole.changes.map((change) => (
-                  <li key={`${change.route} ${change.flights}`}>
-                    Next to <span className="text-ink">{change.route}</span>, press Change Flight and pick{' '}
-                    <span className="text-ink">{change.flights}</span> in{' '}
-                    <span className="text-ink">{deltaCabinLabel(change.cabin)}</span>.
+                <li>
+                  At the top, press <span className="text-ink">Modify</span>, then{' '}
+                  <span className="text-ink">Find Flights</span>. Not Change Flight, which never loads.
+                </li>
+                {whole.directions.map((direction) => (
+                  <li key={`${direction.route} ${direction.flights}`}>
+                    For <span className="text-ink">{direction.route}</span>, pick{' '}
+                    <span className="text-ink">{direction.flights}</span> in{' '}
+                    <span className="text-ink">{deltaCabinLabel(direction.cabin)}</span>.
                   </li>
                 ))}
-                <li>Check every cabin and the price before you quote it.</li>
+                <li>Check every cabin and the price on Trip Summary before you quote it.</li>
               </ol>
             </div>
           )}
