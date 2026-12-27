@@ -135,7 +135,8 @@ checked against live delta.com pages on 26 Dec 2026:
 * **The cabin decides what opens, not the booking class.** `MAIN`, `DPPS` (Premium Select),
   `FIRST` (domestic First, or true first class on Air France) and `BB1` (Delta One and business).
 * **One cabin per link.** Mixed cabins give one link per direction. A round trip also gets a
-  link to Delta's flight list, where each cabin is one click. The address of the finished Trip Summary
+  link to Delta's flight list, where each cabin is one click. With other cities that search link fails, so
+  the trip opens in its highest cabin and Modify → Find Flights leads to the list. The address of the finished Trip Summary
   reopens the mixed trip in another browser, so that is the link to send. How long Delta keeps it is unknown.
 * **`fareBasis` needs one value per flight** and `price` must be present; both are placeholders, so
   Delta shows a “Fare Change” notice first.

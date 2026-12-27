@@ -87,14 +87,19 @@ export interface DeltaDirection {
 }
 
 /**
- * A round trip with a different cabin each way, opened on Delta's flight list.
+ * A trip with different cabins, for picking each one on delta.com.
  *
  * Checked on 27 Dec 2026: no hand-off link can carry two cabins, but a search
- * link opens the list, where each direction's cabin is one click. Only for round
- * trips: with several cities Delta kept just the last flight.
+ * link opens the flight list, where each direction's cabin is one click. That
+ * only works for round trips: with several cities Delta refuses the search or
+ * keeps just the last flight. Those open in the highest cabin instead, and
+ * Modify → Find Flights then leads to the same list with every city filled in.
  */
 export interface DeltaWholeTrip {
   url: string;
+  opens: 'list' | 'trip';
+  /** Highest cabin of the trip: what every flight shows when it opens as a trip. */
+  cabin: DeltaCabin;
   items: SliceItem[];
   directions: DeltaDirection[];
 }
@@ -102,7 +107,7 @@ export interface DeltaWholeTrip {
 export interface DeltaResult {
   ok: boolean;
   links: DeltaLink[];
-  /** Only for a round trip whose cabins differ, next to one link per direction. */
+  /** Only when the cabins differ, next to one link per direction. */
   wholeTrip?: DeltaWholeTrip;
   issues: Issue[];
 }
@@ -241,8 +246,7 @@ export function buildDeltaLinks(
       level: 'warning',
       code: 'delta-split',
       message: 'Different cabins: a Delta link can only open one.',
-      detail: (roundTrip ? 'The gold button opens the flight list, where you pick each cabin. ' : '') +
-        'The separate links open the right cabins, but one-way tickets often cost more than a round trip, and a ticket starting abroad may be priced in local currency.',
+      detail: 'The gold button takes you to delta.com to pick each cabin. The separate links open the right cabins, but one-way tickets often cost more than a round trip, and a ticket starting abroad may be priced in local currency.',
     });
   }
 
@@ -296,19 +300,20 @@ export function buildDeltaLinks(
   const links = groups.map((group) => linkFor(group, cabins[group[0]]));
   if (uniform) return { ok, links, issues };
 
-  const wholeTrip: DeltaWholeTrip | undefined = roundTrip
-    ? {
-        url: buildSearchUrl(slices, travellers),
-        items,
-        directions: links.map(({ route, cabin, items: own }) => ({
-          route,
-          cabin,
-          flights: own
-            .map(({ segment }) => handoffFlight(segment))
-            .map((f) => `${f.carrier} ${Number(f.flightNumber)}`)
-            .join(', '),
-        })),
-      }
-    : undefined;
+  const top = cabins.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
+  const wholeTrip: DeltaWholeTrip = {
+    url: roundTrip ? buildSearchUrl(slices, travellers) : buildUrl(slices, top, travellers),
+    opens: roundTrip ? 'list' : 'trip',
+    cabin: top,
+    items,
+    directions: links.map(({ route, cabin, items: own }) => ({
+      route,
+      cabin,
+      flights: own
+        .map(({ segment }) => handoffFlight(segment))
+        .map((f) => `${f.carrier} ${Number(f.flightNumber)}`)
+        .join(', '),
+    })),
+  };
   return { ok, links, wholeTrip, issues };
 }

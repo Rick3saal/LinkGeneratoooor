@@ -99,9 +99,9 @@ describe('components render', () => {
 
   it('shows the whole-trip link with its steps only when Delta cabins differ', () => {
     const noop = () => undefined;
-    const html = (back: string) => {
+    const html = (back: string, from = 'LHR') => {
       const parsed = parseItinerary(
-        `1 DL 3 Z 01DEC JFK LHR 1120P 1030A CABIN-BUSINESS\n2 DL 2 Y 08DEC LHR JFK 1010A 224P CABIN-${back}`,
+        `1 DL 3 Z 01DEC JFK LHR 1120P 1030A CABIN-BUSINESS\n2 DL 2 Y 08DEC ${from} JFK 1010A 224P CABIN-${back}`,
         { now: NOW },
       );
       const analysis = analyze(parsed.segments, options, { lookup, thresholdHours: 24, now: NOW, airline: 'DL' });
@@ -126,6 +126,13 @@ describe('components render', () => {
     expect(mixed).toContain('Classic');
     expect(mixed).toContain('Open the flight list on delta.com');
     expect(mixed.match(/Open on delta\.com/g)).toHaveLength(2);
+    expect(mixed).not.toContain('Find Flights');
+    // Returning from another city takes the longer way round.
+    const otherCity = html('ECONOMY', 'CDG');
+    expect(otherCity).toContain('Open the trip on delta.com');
+    expect(otherCity).toContain('Delta opens every flight in Delta One / Business first');
+    expect(otherCity).toContain('Find Flights');
+    expect(otherCity.match(/Copy link/g)).toHaveLength(2);
     expect(html('BUSINESS')).not.toContain('Whole trip on one ticket');
     expect(html('BUSINESS')).toContain('Copy link');
   });
